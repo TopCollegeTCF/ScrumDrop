@@ -28,7 +28,10 @@ describe('слоты и ракета', () => {
     const { player } = await registered('slots');
     const pre = await player.get('/slots');
     assert.equal(pre.data.rules.lines.length, 5);
+    assert.equal(pre.data.maxBet, 1_000_000);
     assert.equal((await player.post('/slots/spin', { amount: 9, requestId: randomUUID() })).status, 400);
+    assert.equal((await player.post('/slots/spin', { amount: 1_000_001, requestId: randomUUID() })).data.error.code, 'invalid_bet');
+    assert.equal((await player.post('/slots/spin', { amount: 1_000_000, requestId: randomUUID() })).data.error.code, 'insufficient_funds');
     const body = { amount: 10, requestId: randomUUID() };
     const attempts = await Promise.all([player.post('/slots/spin', body), player.post('/slots/spin', body)]);
     assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 201]);
@@ -38,7 +41,9 @@ describe('слоты и ракета', () => {
     const result = first.round.result;
     assert.equal(result.spins.length, result.bonus ? 4 : 1);
     assert.equal(result.spins.reduce((sum: number, spin: { payout: number }) => sum + spin.payout, 0), first.round.payout);
-    assert.equal((await player.get('/slots')).data.history.length, 1);
+    const recent = (await player.get('/slots')).data.history;
+    assert.equal(recent.length, 1);
+    assert.deepEqual(recent[0].grids, result.spins.map((spin: { grid: string[] }) => spin.grid));
     const history = (await player.get('/me/game-history')).data.games;
     assert.equal(history.length, 1);
     assert.deepEqual(history[0], {

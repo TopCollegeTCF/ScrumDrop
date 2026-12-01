@@ -4,14 +4,11 @@
 
 const get = id => document.getElementById(id);
 const API = document.querySelector('meta[name="scrumdrop-api"]')?.content || '/api';
-const rarityLabels = { common: 'обычный', rare: 'редкий', epic: 'эпический', legendary: 'легендарный' };
 const avatarCodes = ['prism', 'orbit', 'leaf', 'moon', 'eclipse'];
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const numberFormat = new Intl.NumberFormat('ru-RU');
 
-const state = { user: null, cases: [], inventory: [], summary: [], history: [] };
-let selected = null;      // кейс, открытый в диалоге
-let pendingOpen = null;   // { code, requestId } — тот же requestId при повторе после сбоя сети
+const state = { user: null, cases: [], inventory: [], history: [] };
 let pendingTopUp = null;  // { amount, requestId }
 let afterAuth = null;     // куда вернуться после входа: { hash, caseCode }
 let gameHistoryRequest = 0;
@@ -69,8 +66,6 @@ function plural(n, one, few, many) {
 }
 const coinWord = n => plural(n, 'монета', 'монеты', 'монет');
 const coins = n => n + ' ' + coinWord(n);
-const rarity = code => rarityLabels[code] || code;
-const percent = chance => Math.round(chance * 1000) / 10 + ' %';
 
 function showNotice(text) {
   const notice = get('notice');
@@ -103,22 +98,23 @@ async function loadSession() {
 
 async function refreshAccount() {
   if (!state.user) return;
+  const userId = state.user.id;
   try {
     const [session, inventory, history] = await Promise.all([api('/auth/session'), api('/inventory'), api('/history?limit=50')]);
+    if (state.user?.id !== userId || session.user?.id !== userId) return;
     state.user = session.user;
     state.inventory = inventory.items;
-    state.summary = inventory.summary;
     state.history = history.openings;
   } catch (error) {
     if (error.status !== 401) showNotice(error.message);
   }
   render();
+  window.ScrumDropSkins?.refreshInventory();
 }
 
 function signedOut(message) {
   state.user = null;
   state.inventory = [];
-  state.summary = [];
   state.history = [];
   render();
   if (message) showNotice(message);
@@ -149,7 +145,6 @@ function render() {
   link.href = user ? '#account' : '#login';
   link.setAttribute('aria-label', user ? 'Личный кабинет' : 'Войти в аккаунт');
   get('admin-link').hidden = user?.role !== 'admin';
-  updateBuyButton();
   showRecord();
   // poker.js следит за балансом и выходом из аккаунта.
   document.dispatchEvent(new CustomEvent('scrumdrop:user', { detail: user }));
@@ -173,7 +168,6 @@ function render() {
   get('feature-reward').textContent = last ? 'Награда · ' + last.item.name : '';
   get('feature-img').src = last ? last.case.image : (state.cases[0]?.image || 'cases/0.jpg');
 
-  showList('bag', state.summary.map(row => row.name + (row.upgradeLevel ? ' +' + row.upgradeLevel : '') + ' × ' + row.count), 'Здесь появится первый предмет.');
   showList('log', state.history.map(row => dateFormat.format(new Date(row.openedAt)) + ' · ' + row.case.name + ' · ' + row.item.name + ' · −' + row.price), 'Кейсы ещё не открывались.');
 }
 
@@ -241,7 +235,10 @@ function renderCatalog() {
     img.alt = '';
     const label = document.createElement('strong');
     label.textContent = item.name;
-    card.append(img, label);
+    const price = document.createElement('span');
+    price.className = 'case-price';
+    price.textContent = `${numberFormat.format(item.price)} ${coinWord(item.price)}`;
+    card.append(img, label, price);
     card.onpointermove = e => {
       if (e.pointerType === 'touch') return;
       const r = card.getBoundingClientRect();
@@ -249,67 +246,11 @@ function renderCatalog() {
       card.style.setProperty('--ry', ((e.clientX - r.left) / r.width - 0.5) * 10 + 'deg');
     };
     card.onpointerleave = () => { card.style.removeProperty('--rx'); card.style.removeProperty('--ry'); };
-    card.onclick = () => openDetail(item);
+    card.onclick = () => window.ScrumDropSkins.openCase(item);
     box.append(card);
   }
 }
 
-function openDetail(item) {
-  selected = item;
-  get('preview').src = item.image;
-  get('name').textContent = item.name;
-  get('rewards').textContent = 'Внутри: ' + item.items.map(i => i.name + ' (' + rarity(i.rarity) + ', ' + percent(i.chance) + ')').join(' или ') + '.';
-  get('result').textContent = '';
-  get('result').classList.remove('error');
-  updateBuyButton();
-  get('detail').setAttribute('aria-labelledby', 'name');
-  if (!get('detail').open) get('detail').showModal();
-}
-
-function updateBuyButton() {
-  if (!selected) return;
-  get('buy').textContent = state.user ? 'Открыть за ' + coins(selected.price) : 'Войти, чтобы открыть';
-}
-
-// ---------------------------------------------------------------------------
-// Открытие кейса
-// ---------------------------------------------------------------------------
-get('buy').onclick = async () => {
-  if (!state.user) {
-    afterAuth = { hash: '#catalog', caseCode: selected?.code };
-    get('detail').close();
-    location.hash = '#login';
-    return;
-  }
-  const box = selected;
-  if (!pendingOpen || pendingOpen.code !== box.code) pendingOpen = { code: box.code, requestId: uuid() };
-  const button = get('buy');
-  const result = get('result');
-  button.disabled = true;
-  result.classList.remove('error');
-  result.textContent = 'Открываем…';
-  try {
-    const data = await api('/cases/' + encodeURIComponent(box.code) + '/open', { method: 'POST', body: { requestId: pendingOpen.requestId } });
-    pendingOpen = null;
-    state.user.balance = data.balance;
-    result.textContent = 'Твоя награда — ' + data.opening.item.name + ' (' + rarity(data.opening.item.rarity) + ')!';
-    await refreshAccount();
-  } catch (error) {
-    // Ответ сервера окончательный — следующая попытка будет новым открытием.
-    // Сбой сети — оставляем requestId: повтор не спишет монеты дважды.
-    if (error.status !== 0) pendingOpen = null;
-    result.classList.add('error');
-    result.textContent = error.message;
-    if (error.code === 'insufficient_funds' && state.user && typeof error.details?.balance === 'number') {
-      state.user.balance = error.details.balance;
-      render();
-    }
-  } finally {
-    button.disabled = false;
-  }
-};
-
-// ---------------------------------------------------------------------------
 // Вход и регистрация
 // ---------------------------------------------------------------------------
 function fieldInput(form, field) {
@@ -330,7 +271,7 @@ async function submitAuth(form, errorBox, path, body) {
     afterAuth = null;
     location.hash = target?.hash || '#account';
     const box = target?.caseCode && state.cases.find(c => c.code === target.caseCode);
-    if (box) openDetail(box);
+    if (box) window.ScrumDropSkins.openCase(box);
   } catch (error) {
     errorBox.textContent = error.message;
     fieldInput(form, error.details?.field)?.focus();
@@ -449,47 +390,6 @@ for (const button of topUpButtons) {
 }
 
 // ---------------------------------------------------------------------------
-// Апгрейдер
-// ---------------------------------------------------------------------------
-const upgradeItem = get('upgrade-item');
-function renderUpgrade() {
-  upgradeItem.replaceChildren();
-  for (const row of state.inventory) {
-    if (row.canUpgrade) upgradeItem.add(new Option(row.item.name + ' · ' + row.case.name, row.id));
-  }
-  const hasItems = upgradeItem.length > 0;
-  get('upgrade-form').hidden = !state.user || !hasItems;
-  get('upgrade-empty').hidden = Boolean(state.user && hasItems);
-  const text = get('upgrade-empty-text');
-  const link = get('upgrade-empty-link');
-  if (!state.user) {
-    text.textContent = 'Чтобы улучшать предметы, ';
-    link.textContent = 'войдите в аккаунт';
-    link.href = '#login';
-  } else {
-    text.textContent = state.inventory.length ? 'Все предметы улучшены. Можно открыть ещё один ' : 'Для улучшения нужен предмет из ';
-    link.textContent = state.inventory.length ? 'кейс' : 'кейса';
-    link.href = '#catalog';
-  }
-}
-
-get('upgrade-form').onsubmit = async event => {
-  event.preventDefault();
-  const button = event.target.querySelector('button');
-  button.disabled = true;
-  try {
-    const data = await api('/inventory/' + encodeURIComponent(upgradeItem.value) + '/upgrade', { method: 'POST' });
-    get('upgrade-status').textContent = 'Предмет «' + data.item.item.name + '» улучшен до +' + data.item.upgradeLevel + '.';
-    await refreshAccount();
-  } catch (error) {
-    get('upgrade-status').textContent = error.message;
-  } finally {
-    button.disabled = false;
-    renderUpgrade();
-  }
-};
-
-// ---------------------------------------------------------------------------
 // Навигация по разделам
 // ---------------------------------------------------------------------------
 function showPage() {
@@ -539,7 +439,7 @@ function showPage() {
   if (homePage) get('home-link').setAttribute('aria-current', 'page');
   else get('home-link').removeAttribute('aria-current');
   for (const link of document.querySelectorAll('.main-nav a')) {
-    if (link.hash === (activity || (catalogPage ? '#catalog' : ''))) link.setAttribute('aria-current', 'page');
+    if (link.hash === (activity || (catalogPage ? hash : ''))) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   if (activity !== '#games') resetReaction();
@@ -564,7 +464,7 @@ function showPage() {
     document.title = 'ScrumDrop — ' + heading.textContent;
     heading.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-    if (activity === '#upgrade') renderUpgrade();
+    if (activity === '#upgrade') void window.ScrumDropSkins.showUpgrade();
     if (activity === '#poker') window.ScrumDropPoker?.open();
   } else if (inAccount) {
     get('nickname').value = state.user.displayName;
@@ -575,6 +475,7 @@ function showPage() {
     }
     get('overview').hidden = tab !== 'overview';
     get('inventory-panel').hidden = !['overview', 'inventory'].includes(tab);
+    if (!get('inventory-panel').hidden) window.ScrumDropSkins.refreshInventory();
     get('history-panel').hidden = !['overview', 'history'].includes(tab);
     get('game-history-panel').hidden = tab !== 'game-history';
     get('settings-panel').hidden = tab !== 'settings';
@@ -663,11 +564,13 @@ window.ScrumDrop = Object.freeze({
   coins,
   coinWord,
   showNotice,
-  openLogin(hash) {
-    afterAuth = { hash };
+  refreshAccount,
+  openLogin(hash, caseCode) {
+    afterAuth = { hash, caseCode };
     location.hash = '#login';
   },
   get user() { return state.user; },
+  get inventory() { return state.inventory; },
   /** Баланс пришёл из другого раздела (например, после бай-ина в покере). */
   setBalance(balance) {
     if (!state.user || state.user.balance === balance) return;
@@ -682,7 +585,7 @@ window.ScrumDrop = Object.freeze({
 window.addEventListener('hashchange', () => {
   showPage();
   if (state.user && ['#account', '#account/inventory', '#account/history', '#upgrade'].includes(location.hash)) {
-    refreshAccount().then(() => { if (location.hash === '#upgrade') renderUpgrade(); });
+    void refreshAccount();
   }
 });
 

@@ -29,6 +29,9 @@
     win: 'Выигрыш',
     refund: 'Возврат',
     case_open: 'Открытие кейса',
+    skin_buy: 'Покупка скина',
+    skin_sell: 'Продажа скина',
+    skin_upgrade: 'Монеты в Апгрейдере',
   };
   const STATUS_LABELS = { pending: 'В игре', won: 'Выигрыш', lost: 'Проигрыш', void: 'Возврат' };
   const ROLE_LABELS = { user: 'игрок', admin: 'администратор' };

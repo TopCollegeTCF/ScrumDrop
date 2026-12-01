@@ -38,6 +38,9 @@ export const TRANSACTION_TYPES = [
   'win',
   'refund',
   'case_open',
+  'skin_buy',
+  'skin_sell',
+  'skin_upgrade',
 ] as const;
 const BET_STATUSES = ['pending', 'won', 'lost', 'void'] as const;
 const USER_SORT_KEYS = ['created', 'balance', 'last_login', 'top_ups'] as const;

@@ -130,23 +130,27 @@ server/src/
 
 | Метод | Путь | Тело | Ответ |
 |---|---|---|---|
-| GET | `/api/cases` | — | `{ cases: [{ code, name, price, image, items: [{ code, name, rarity, chance }] }] }` |
+| GET | `/api/cases` | — | `{ cases: [{ code, name, price, image, items: [{ code, name, model, image, rarity, chance }] }] }` |
 | GET | `/api/cases/:code` | — | `{ case }` |
-| POST 🔒 | `/api/cases/:code/open` | `{ requestId }` — UUID на одну попытку | `201 { opening, balance, repeated: false }` |
+| POST 🔒 | `/api/cases/:code/open` | `{ requestId, count? }`, от 1 до 5 открытий | `201 { opening, openings, reelItems, balance, repeated: false }` |
 
 Каталог (`GET /api/cases` и `GET /api/cases/:code`) кэшируется в Redis на `CACHE_TTL_SECONDS` секунд; после миграций и при старте сервера кэш сбрасывается. Открытие кейса всегда читает актуальные цену и состав из PostgreSQL и не зависит от кэша.
 
-`opening`: `{ id, requestId, price, openedAt, case: { code, name, image }, item: { code, name, rarity }, inventoryItemId }`.
+Каждое открытие в `openings` содержит цену, время, кейс и выданный вариант предмета. У варианта есть состояние, цена и метка StarTrack. `opening` содержит первый результат, а `reelItems` используется для анимации.
 
-Повтор того же `requestId` возвращает `200` с прежним `opening` и `repeated: true`, монеты повторно не списываются. Клиент генерирует новый `requestId` для каждого нового открытия и переиспользует его только при повторе после сбоя сети. Ошибки: `404 case_not_found`, `402 insufficient_funds`, `409 request_id_reused` (тот же `requestId` для другого кейса).
+Одна серия списывается целиком. Повтор с тем же `requestId` возвращает `200` с прежними результатами и `repeated: true`. Ошибки включают `404 case_not_found`, `402 insufficient_funds` и `409 request_id_reused` при изменении кейса или размера серии.
 
 ### Коллекция и история
 
 | Метод | Путь | Ответ |
 |---|---|---|
 | GET 🔒 | `/api/inventory` | `{ items: [{ id, item, case, upgradeLevel, canUpgrade, acquiredAt }], summary: [{ code, name, rarity, upgradeLevel, count }] }` |
-| POST 🔒 | `/api/inventory/:id/upgrade` | `{ item }`; `409 already_upgraded`, `404 item_not_found` |
+| POST 🔒 | `/api/inventory/:id/sell` | Принимает `{ requestId }`. Возвращает `{ price, item, balance, repeated }`. |
+| GET 🔒 | `/api/upgrader/catalog` | `{ variants }`, каталог целей для Апгрейдера |
+| POST 🔒 | `/api/upgrader` | Принимает `{ sourceIds, variantCode, requestId, coinAmount? }` с 1–6 предметами. Возвращает `{ won, roll, chanceBps, coinAmount, target, inventoryItemId, balance, repeated }`. |
 | GET 🔒 | `/api/history?limit=50&before=<id>` | `{ openings: [opening], nextBefore }`, новые сверху |
+
+Апгрейдер рассчитывает шанс по стоимости предметов, добавленным монетам и цене цели. `chanceBps` задан в сотых долях процента, допустимый шанс от 1% до 85%. Предметы и добавленные монеты расходуются при любом исходе. Повтор с тем же `requestId` возвращает исход операции без повторного списания.
 
 ### Кошелёк
 

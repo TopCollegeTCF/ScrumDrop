@@ -24,7 +24,7 @@ export async function getUserProfile(db: Queryable, userId: number) {
             u.avatar, ac.image AS avatar_image,
             u.balance, u.role, u.reaction_best_ms, u.created_at,
             (SELECT count(*) FROM case_openings o WHERE o.user_id = u.id) AS opened,
-            (SELECT count(DISTINCT ii.item_id) FROM inventory_items ii WHERE ii.user_id = u.id) AS unique_items
+            (SELECT count(DISTINCT (ii.item_id, ii.skin_variant_code)) FROM inventory_items ii WHERE ii.user_id = u.id) AS unique_items
        FROM users u
        LEFT JOIN cases ac ON ac.code = u.avatar
       WHERE u.id = $1`,

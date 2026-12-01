@@ -7,6 +7,7 @@ import type { Queryable } from '../db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
 import { REDIS_KEYS, redisDel, redisGet, redisSet } from '../redis.ts';
 import { auth } from '../session.ts';
+import { listSkins, pickVariant, skinFields, skinImage, skinView, type SkinRow } from '../skins.ts';
 
 export const casesRouter = Router();
 
@@ -15,6 +16,8 @@ interface CaseItem {
   code: string;
   name: string;
   rarity: string;
+  skinNumber: number;
+  model: string;
   weight: number;
 }
 
@@ -28,18 +31,19 @@ interface CaseRow {
 }
 
 const codeSchema = z.string().regex(/^[a-z0-9_]{1,64}$/);
-const openSchema = z.object({ requestId: requestIdSchema.optional() });
+const openSchema = z.object({ requestId: requestIdSchema.optional(), count: z.number().int().min(1).max(5).default(1) });
 
 async function loadCases(db: Queryable, code?: string): Promise<CaseRow[]> {
   const { rows } = await db.query<CaseRow>(
     `SELECT c.id, c.code, c.name, c.price, c.image,
             json_agg(json_build_object('id', i.id, 'code', i.code, 'name', i.name,
-                                       'rarity', i.rarity, 'weight', ci.weight)
+                                       'rarity', i.rarity, 'weight', ci.weight,
+                                       'skinNumber', i.skin_number, 'model', i.model)
                      ORDER BY ci.weight DESC, i.id) AS items
        FROM cases c
        JOIN case_items ci ON ci.case_id = c.id
        JOIN items i ON i.id = ci.item_id
-      WHERE c.is_active AND ($1::text IS NULL OR c.code = $1)
+      WHERE c.is_active AND ci.is_active AND i.skin_number IS NOT NULL AND ($1::text IS NULL OR c.code = $1)
       GROUP BY c.id
       ORDER BY c.sort_order, c.id`,
     [code ?? null],
@@ -58,7 +62,9 @@ function toPublicCase(row: CaseRow) {
       code: item.code,
       name: item.name,
       rarity: item.rarity,
-      chance: Math.round((item.weight / total) * 10_000) / 10_000,
+      model: item.model,
+      image: skinImage(item.skinNumber),
+      chance: item.weight / total,
     })),
   };
 }
@@ -107,7 +113,7 @@ async function findCase(code: string): Promise<CaseRow> {
   return row;
 }
 
-interface OpeningRow {
+interface OpeningRow extends SkinRow {
   id: number;
   request_id: string;
   price: number;
@@ -115,9 +121,6 @@ interface OpeningRow {
   case_code: string;
   case_name: string;
   case_image: string;
-  item_code: string;
-  item_name: string;
-  item_rarity: string;
   inventory_item_id: number | null;
 }
 
@@ -128,30 +131,27 @@ export function toOpening(row: OpeningRow) {
     price: row.price,
     openedAt: row.opened_at.toISOString(),
     case: { code: row.case_code, name: row.case_name, image: row.case_image },
-    item: { code: row.item_code, name: row.item_name, rarity: row.item_rarity },
+    item: skinView(row),
     inventoryItemId: row.inventory_item_id,
   };
 }
 
-async function findOpening(db: Queryable, userId: number, requestId: string) {
-  const { rows } = await db.query<OpeningRow>(
+async function findBatch(db: Queryable, userId: number, requestId: string) {
+  const { rows } = await db.query<OpeningRow & { batch_id: string | null }>(
     `SELECT o.id, o.request_id, o.price, o.opened_at,
             c.code AS case_code, c.name AS case_name, c.image AS case_image,
-            i.code AS item_code, i.name AS item_name, i.rarity AS item_rarity,
-            ii.id AS inventory_item_id
+            ${skinFields},
+            ii.id AS inventory_item_id, o.batch_id
        FROM case_openings o
        JOIN cases c ON c.id = o.case_id
        JOIN items i ON i.id = o.item_id
+       LEFT JOIN skin_variants sv ON sv.code = o.skin_variant_code
        LEFT JOIN inventory_items ii ON ii.opening_id = o.id
-      WHERE o.user_id = $1 AND o.request_id = $2`,
+      WHERE o.user_id = $1 AND (o.request_id = $2 OR o.batch_id = $2)
+      ORDER BY o.batch_position, o.id`,
     [userId, requestId],
   );
-  return rows[0];
-}
-
-async function currentBalance(db: Queryable, userId: number): Promise<number> {
-  const { rows } = await db.query<{ balance: number }>(`SELECT balance FROM users WHERE id = $1`, [userId]);
-  return rows[0]?.balance ?? 0;
+  return rows;
 }
 
 /** GET /api/cases — каталог: цена, картинка, предметы, редкость и шанс (кэш Redis). */
@@ -181,74 +181,55 @@ casesRouter.post('/:code/open', async (req, res) => {
   const box = await findCase(req.params.code);
 
   const result = await withTransaction(async (db) => {
-    const item = pickItem(box.items);
-
-    // Если такой requestId уже есть (в том числе в параллельной транзакции), вставка ждёт её
-    // завершения и ничего не делает — тогда возвращаем ранее сохранённый результат.
-    const inserted = await db.query<{ id: number; opened_at: Date }>(
-      `INSERT INTO case_openings (user_id, case_id, item_id, request_id, price)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (user_id, request_id) DO NOTHING
-       RETURNING id, opened_at`,
-      [userId, box.id, item.id, requestId, box.price],
-    );
-    const opening = inserted.rows[0];
-
-    if (!opening) {
-      const existing = await findOpening(db, userId, requestId);
-      if (!existing) throw new Error('Открытие с этим requestId не найдено после конфликта');
-      if (existing.case_code !== box.code) {
-        throw new HttpError(409, 'request_id_reused', 'Этот requestId уже использован для другого кейса');
+    const { rows: [user] } = await db.query<{ balance: number }>('SELECT balance FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    let balance = user!.balance;
+    const existing = await findBatch(db, userId, requestId);
+    if (existing.length) {
+      const first = existing[0]!;
+      if (existing.length !== body.count || first.case_code !== box.code || (first.batch_id ?? first.request_id) !== requestId) {
+        throw new HttpError(409, 'request_id_reused', 'Этот requestId уже использован для другого открытия');
       }
-      return { opening: toOpening(existing), balance: await currentBalance(db, userId), repeated: true };
+      const openings = existing.map(toOpening);
+      return { opening: openings[0], openings, balance, repeated: true };
     }
 
-    // Условное списание: UPDATE блокирует строку игрока, баланс не уйдёт в минус даже при гонке.
-    const charged = await db.query<{ balance_after: number }>(
-      `WITH updated AS (
-         UPDATE users SET balance = balance - $2::bigint
-          WHERE id = $1 AND balance >= $2::bigint
-          RETURNING balance
-       )
-       INSERT INTO transactions (user_id, opening_id, type, amount, balance_after)
-       SELECT $1, $3, 'case_open', -$2::bigint, balance FROM updated
-       RETURNING balance_after`,
-      [userId, box.price, opening.id],
-    );
-    const charge = charged.rows[0];
-    if (!charge) {
-      const balance = await currentBalance(db, userId);
-      throw new HttpError(402, 'insufficient_funds', `Недостаточно монет. Для открытия нужно ${box.price}.`, {
-        price: box.price,
-        balance,
-      });
+    const price = box.price * body.count;
+    if (balance < price) {
+      throw new HttpError(402, 'insufficient_funds', `Недостаточно монет. Для открытия нужно ${price}.`, { price, balance });
     }
 
-    const inventory = await db.query<{ id: number }>(
-      `INSERT INTO inventory_items (user_id, item_id, opening_id, acquired_at)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id`,
-      [userId, item.id, opening.id, opening.opened_at],
-    );
-
-    return {
-      opening: toOpening({
-        id: opening.id,
-        request_id: requestId,
-        price: box.price,
-        opened_at: opening.opened_at,
-        case_code: box.code,
-        case_name: box.name,
-        case_image: box.image,
-        item_code: item.code,
-        item_name: item.name,
-        item_rarity: item.rarity,
-        inventory_item_id: inventory.rows[0]!.id,
-      }),
-      balance: charge.balance_after,
-      repeated: false,
-    };
+    const openings = [];
+    for (let position = 0; position < body.count; position++) {
+      const item = pickItem(box.items);
+      const variant = await pickVariant(db, item.id);
+      const individualRequestId = position === 0 ? requestId : randomUUID();
+      const { rows: [opening] } = await db.query<{ id: number; opened_at: Date }>(
+        `INSERT INTO case_openings (user_id, case_id, item_id, request_id, price,
+                                    skin_variant_code, batch_id, batch_position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, opened_at`,
+        [userId, box.id, item.id, individualRequestId, box.price, variant.skin_variant_code, requestId, position],
+      );
+      balance -= box.price;
+      await db.query(
+        `INSERT INTO transactions (user_id, opening_id, type, amount, balance_after)
+         VALUES ($1, $2, 'case_open', -$3::bigint, $4)`,
+        [userId, opening!.id, box.price, balance],
+      );
+      const { rows: [inventory] } = await db.query<{ id: number }>(
+        `INSERT INTO inventory_items (user_id, item_id, opening_id, acquired_at, skin_variant_code)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [userId, item.id, opening!.id, opening!.opened_at, variant.skin_variant_code],
+      );
+      openings.push(toOpening({
+        ...variant, id: opening!.id, request_id: individualRequestId, price: box.price,
+        opened_at: opening!.opened_at, case_code: box.code, case_name: box.name, case_image: box.image,
+        inventory_item_id: inventory!.id,
+      }));
+    }
+    await db.query('UPDATE users SET balance = $2 WHERE id = $1', [userId, balance]);
+    return { opening: openings[0], openings, balance, repeated: false };
   });
 
-  res.status(result.repeated ? 200 : 201).json(result);
+  const reelItems = await listSkins(pool, box.items.map(item => item.id));
+  res.status(result.repeated ? 200 : 201).json({ ...result, reelItems });
 });

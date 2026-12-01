@@ -66,9 +66,6 @@ dialog{width:min(390px,90vw);padding:24px;border-radius:22px;text-align:center;b
 .reaction { min-width:min(230px,100%); min-height:72px; background:#241735; color:#f2e6ff }
 .reaction:hover { background:#392154 }
 .reaction.ready,.reaction.ready:hover { background:#a1ea61; color:#11190a }
-#upgrade-form { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
-#upgrade-item { max-width:100%; background:#15101b; color:inherit; border:1px solid #544164; border-radius:10px; padding:11px; font:inherit }
-#upgrade-empty a { color:#c697ff; text-decoration:underline }
 .top-up { margin-top:10px; padding:5px 8px; font-size:.875rem }
 .avatars { padding:0; margin:24px 0 0; border:0 }
 .avatars legend { margin-bottom:8px }
@@ -131,7 +128,7 @@ button:disabled { opacity:.6; cursor:progress }
 .site-icons { position:absolute; pointer-events:none }
 .bar .wallet,.bar .profile-link { display:inline-flex; align-items:center; gap:7px; white-space:nowrap }
 .wallet-icon,.profile-icon { width:18px; height:18px }
-.wallet-icon { color:#a1ea61 }
+.wallet-icon { color:#c39bff }
 .profile-icon { color:#c49bff }
 #home-title:focus,.catalog-title:focus { outline:none }
 #home .intro { padding-block:clamp(35px,8vh,85px) }

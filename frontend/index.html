@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=home"><link rel="stylesheet" href="casino.css?v=4"><link rel="stylesheet" href="poker.css?v=poker-9"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=1"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=home-4"><link rel="stylesheet" href="casino.css?v=7"><link rel="stylesheet" href="poker.css?v=poker-9"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=1"><link rel="stylesheet" href="skins.css?v=3"></head>
 <body>
 <svg class="site-icons" width="0" height="0" aria-hidden="true" focusable="false">
     <symbol id="icon-catalog" viewBox="0 0 20 20">
@@ -70,28 +70,82 @@
     </nav>
   </div>
 </section>
-<section class="wrap shelf" id="catalog" hidden><h1 class="catalog-title" tabindex="-1">Каталог <span class="matrix">кейсов</span></h1><div id="cases"><p class="muted">Загружаем каталог…</p></div></section>
+<section class="wrap shelf" id="catalog" hidden>
+  <div class="game-heading"><h1 class="catalog-title" tabindex="-1">Каталог <span class="matrix">кейсов</span></h1><button class="guide-trigger" type="button" data-guide="catalog">Правила игры</button></div>
+  <div id="cases"><p class="muted">Загружаем каталог…</p></div>
+</section>
 <section class="wrap activity" id="games" hidden>
-<h1 tabindex="-1">Мини-<span class="matrix">игры</span></h1>
+<div class="game-heading"><h1 tabindex="-1">Мини-<span class="matrix">игры</span></h1><button class="guide-trigger" type="button" data-guide="games">Правила игры</button></div>
 <article class="account-card activity-card"><h2>Тест реакции</h2>
 <p id="reaction-status" role="status">Нажми «Начать» и дождись зелёного сигнала.</p>
 <button class="cta reaction" id="reaction" type="button">Начать</button>
 <p id="reaction-record"></p></article></section>
 <section class="wrap activity" id="upgrade" hidden>
-<h1 tabindex="-1"><span class="matrix">Апгрейдер</span></h1>
-<article class="account-card activity-card">
-<p>Улучши предмет из коллекции до уровня +1. Улучшение бесплатное.</p>
-<form id="upgrade-form"><label for="upgrade-item">Предмет</label>
-<select id="upgrade-item" required></select><button class="cta">Улучшить</button></form>
-<p id="upgrade-empty" hidden><span id="upgrade-empty-text">Для улучшения нужен предмет из </span><a id="upgrade-empty-link" href="#catalog">кейса</a>.</p>
-<p id="upgrade-status" role="status"></p></article></section>
+  <div class="game-heading upgrade-heading">
+    <button class="upgrade-gear" type="button" id="upgrade-gear" aria-label="Настройки Апгрейдера" title="Настройки Апгрейдера" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
+    <h1 tabindex="-1"><span class="matrix">Апгрейдер</span></h1>
+    <button class="guide-trigger" type="button" data-guide="upgrade">Правила игры</button>
+  </div>
+  <article class="upgrade-panel">
+    <div class="upgrade-board">
+      <section class="upgrade-summary" aria-labelledby="upgrade-source-title">
+        <div class="upgrade-summary-heading"><h2 id="upgrade-source-title">Твоя ставка</h2><span id="upgrade-source-count">0 / 6</span></div>
+        <div id="upgrade-source" class="upgrade-picked"></div>
+        <div class="upgrade-stake-controls">
+          <div class="upgrade-coins-heading"><label for="upgrade-coins">Добавить монеты</label><output id="upgrade-coins-value" for="upgrade-coins">0 монет</output></div>
+          <input id="upgrade-coins" type="range" min="0" max="0" step="1" value="0" aria-describedby="upgrade-coins-max" disabled>
+          <div class="upgrade-coins-limits"><span id="upgrade-coins-max">Доступно 0 монет</span><output id="upgrade-source-value" class="upgrade-source-value"></output></div>
+        </div>
+      </section>
+      <form class="upgrade-spin" id="upgrade-form">
+        <div class="upgrade-wheel-wrap">
+          <canvas id="upgrade-wheel" width="600" height="600" aria-hidden="true"></canvas>
+          <div class="upgrade-needle" id="upgrade-needle" aria-hidden="true"></div>
+          <div class="upgrade-wheel-label"><output id="upgrade-percent">—</output><span id="upgrade-wheel-caption">Шанс</span></div>
+        </div>
+        <button type="submit" class="cta" id="upgrade-submit" disabled>Улучшить</button>
+        <p id="upgrade-status" class="skin-status" role="status"></p>
+      </form>
+      <section class="upgrade-summary upgrade-goal" aria-labelledby="upgrade-target-title">
+        <div class="upgrade-summary-heading"><h2 id="upgrade-target-title">Цель</h2></div>
+        <div id="upgrade-target"></div>
+        <div class="upgrade-presets" aria-label="Примерный шанс цели">
+          <button type="button" data-chance="10">10%</button><button type="button" data-chance="20">20%</button><button type="button" data-chance="30">30%</button><button type="button" data-chance="50" aria-pressed="true">50%</button><button type="button" data-chance="65">65%</button><button type="button" data-chance="75">75%</button>
+        </div>
+      </section>
+    </div>
+    <p class="skin-muted upgrade-note">Предметы и добавленные монеты расходуются при каждой попытке. Попадание стрелки в цветной сектор приносит цель.</p>
+    <div class="upgrade-lists">
+      <section class="upgrade-list" aria-labelledby="upgrade-inventory-title">
+        <div class="upgrade-list-head"><h2 id="upgrade-inventory-title">Мои предметы</h2><span id="upgrade-inventory-count"></span></div>
+        <div class="upgrade-list-body">
+          <p id="upgrade-inventory-empty" class="skin-muted"></p>
+          <div class="skin-grid" id="upgrade-inventory-grid"></div>
+        </div>
+      </section>
+      <section class="upgrade-list" aria-labelledby="upgrade-catalog-title">
+        <div class="upgrade-list-head"><h2 id="upgrade-catalog-title">Выбрать предмет</h2><span id="upgrade-catalog-count"></span></div>
+        <div class="upgrade-filters">
+          <label>Поиск<input id="upgrade-search" type="search" placeholder="Название или тип"></label>
+          <label>Цена от<input id="upgrade-min" type="number" min="0" max="1500000" step="1" inputmode="numeric" placeholder="0"></label>
+          <label>Цена до<input id="upgrade-max" type="number" min="0" max="1500000" step="1" inputmode="numeric" placeholder="1 500 000"></label>
+          <label>Сортировка<select id="upgrade-sort"><option value="chance">Ближе к шансу</option><option value="low">Сначала дешевле</option><option value="high">Сначала дороже</option></select></label>
+        </div>
+        <div class="upgrade-list-body">
+          <p id="upgrade-catalog-empty" class="skin-muted"></p>
+          <div class="skin-grid" id="upgrade-catalog-grid"></div>
+        </div>
+      </section>
+    </div>
+  </article>
+</section>
 <section class="wrap activity casino poker" id="poker" hidden aria-labelledby="poker-title">
-<div class="game-heading"><h1 class="matrix" tabindex="-1" id="poker-title">Покер</h1><p>Техасский холдем против ботов или за общим столом с другими игроками.</p></div>
+<div class="game-heading"><h1 class="matrix" tabindex="-1" id="poker-title">Покер</h1><p>Техасский холдем против ботов или за общим столом с другими игроками.</p><button class="guide-trigger" type="button" data-guide="poker">Правила игры</button></div>
 <div id="poker-app"></div>
 <p class="sr-only" id="poker-status" role="status" aria-live="polite"></p>
 <div class="pk-toast" id="poker-toast" role="alert"></div></section>
 <section class="wrap activity casino casino-slots" id="slots" hidden aria-labelledby="slots-title">
-  <div class="game-heading"><h1 class="matrix" id="slots-title" tabindex="-1">Слоты</h1><p>Три барабана, пять линий и бонусные вращения.</p></div>
+  <div class="game-heading"><h1 class="matrix" id="slots-title" tabindex="-1">Слоты</h1><p>Три барабана, пять линий и бонусные вращения.</p><button class="guide-trigger" type="button" data-guide="slots">Правила игры</button></div>
   <div class="casino-layout">
     <article class="game-scene slots-stage" aria-label="Игровые барабаны">
       <div class="game-stage-head slots-stage-head">
@@ -116,7 +170,10 @@
             <div class="casino-input"><input id="slots-amount" name="amount" type="number" min="1" step="1" value="10" inputmode="numeric" required><span>монет</span></div>
             <div class="casino-presets" data-presets aria-label="Изменение ставки"></div>
           </div>
-          <button class="casino-button" type="submit" disabled>Крутить барабаны</button>
+          <div class="slots-actions">
+            <button class="casino-button" type="submit" disabled>Крутить барабаны</button>
+            <button class="casino-button slots-auto" id="slots-auto" type="button" disabled>Автопрокрутка</button>
+          </div>
         </form>
         <p class="casino-error" data-error role="alert" hidden></p>
         <button class="casino-secondary" type="button" data-reload hidden>Обновить игру</button>
@@ -127,17 +184,15 @@
         <h2 id="slots-history-title">Последние вращения</h2>
         <p class="casino-empty" data-empty>Здесь появятся сыгранные раунды.</p><ul data-history></ul>
       </article>
-      <article class="casino-panel casino-rules" aria-labelledby="slots-rules-title">
-        <h2 id="slots-rules-title">Таблица выплат</h2>
-        <p>Три совпадения на горизонтали или диагонали. Wild заменяет любой призовой символ.</p>
-        <ul id="slots-paytable"></ul>
-        <p id="slots-bonus-rule"></p>
-      </article>
+    </aside>
+    <aside class="casino-panel casino-rules slots-paytable-panel" aria-labelledby="slots-rules-title">
+      <h2 id="slots-rules-title">Таблица выплат</h2>
+      <ul id="slots-paytable"></ul>
     </aside>
   </div>
 </section>
 <section class="wrap activity casino rocket-room" id="rocket" hidden aria-labelledby="rocket-title">
-  <div class="game-heading"><h1 class="matrix" id="rocket-title" tabindex="-1">Ракета</h1><p>Поставьте монеты до взлёта и заберите их до краша.</p></div>
+  <div class="game-heading"><h1 class="matrix" id="rocket-title" tabindex="-1">Ракета</h1><p>Поставьте монеты до взлёта и заберите их до краша.</p><button class="guide-trigger" type="button" data-guide="rocket">Правила игры</button></div>
   <div class="rocket-history" aria-labelledby="rocket-history-title">
     <h2 id="rocket-history-title">История крашей</h2><ol id="rocket-history"></ol><p id="rocket-history-empty">Первый результат появится после полёта.</p>
   </div>
@@ -183,7 +238,6 @@
       </div>
     </article>
   </div>
-  <details class="rocket-rules"><summary>Правила игры</summary><p>Перед каждым полётом открывается приём ставок. Во время полёта множитель растёт. Заберите монеты вручную до краша или задайте множитель в поле «Автостоп» перед ставкой. Если краш случится раньше или на том же множителе, ставка сгорит.</p></details>
 </section>
 <section class="wrap activity auth" id="auth" hidden aria-labelledby="auth-title">
 <h1 tabindex="-1" id="auth-title"><span class="matrix">Вход</span></h1>
@@ -216,11 +270,11 @@
 <aside class="profile-rail">
 <div class="account-card portrait"><img id="avatar" src="cases/5.jpg" alt=""><div><small>Профиль игрока</small><h2 id="player"></h2></div></div>
 <nav class="account-card profile-nav" aria-label="Разделы личного кабинета">
-<a href="#account">Обзор</a><a href="#account/inventory">Моя коллекция</a><a href="#account/history">История кейсов</a><a href="#account/games">История игр</a><a href="#account/settings">Настройки</a></nav></aside>
+<a href="#account">Обзор</a><a href="#account/inventory">Инвентарь</a><a href="#account/history">История кейсов</a><a href="#account/games">История игр</a><a href="#account/settings">Настройки</a></nav></aside>
 <div class="profile-main">
 <section class="account-card" id="overview"><h1 id="account-title" tabindex="-1">Личный <span class="matrix">кабинет</span></h1>
 <dl class="metrics"><div><dt>Баланс</dt><dd><span id="coins"></span> <small id="coins-unit">монет</small></dd><button id="top-up" class="top-up" type="button">Пополнить</button></div><div><dt>Открыто кейсов</dt><dd id="opened"></dd></div><div><dt>Видов предметов</dt><dd id="unique"></dd></div></dl></section>
-<section class="account-card" id="inventory-panel"><h2>Моя коллекция</h2><div id="bag"></div></section>
+<section class="account-card" id="inventory-panel"><h2>Инвентарь</h2><p id="inventory-status" class="skin-status" role="status"></p><div id="bag" class="skin-grid"></div></section>
 <section class="account-card" id="history-panel"><h2>История открытий</h2><div id="log"></div></section>
 <section class="account-card game-history" id="game-history-panel" hidden>
   <h2>История игр</h2>
@@ -325,7 +379,7 @@
 
 <div class="admin-view" id="admin-transactions" hidden>
   <form class="admin-filters" id="admin-transactions-filter">
-    <label>Тип операции<select name="type"><option value="">Все</option><option value="top_up">Пополнения</option><option value="admin_adjust">Корректировки админов</option><option value="signup_bonus">Стартовые бонусы</option><option value="bet">Ставки</option><option value="win">Выигрыши</option><option value="refund">Возвраты</option><option value="case_open">Открытия кейсов</option></select></label>
+    <label>Тип операции<select name="type"><option value="">Все</option><option value="top_up">Пополнения</option><option value="admin_adjust">Корректировки админов</option><option value="signup_bonus">Стартовые бонусы</option><option value="bet">Ставки</option><option value="win">Выигрыши</option><option value="refund">Возвраты</option><option value="case_open">Открытия кейсов</option><option value="skin_buy">Покупки скинов</option><option value="skin_sell">Продажи скинов</option><option value="skin_upgrade">Монеты в Апгрейдере</option></select></label>
     <p class="admin-filter-user" data-user-filter hidden><span></span> <a href="#admin/transactions">Показать всех</a></p>
   </form>
   <p class="admin-count" id="admin-transactions-status" role="status"></p>
@@ -361,7 +415,51 @@
 </div>
 </section>
 </main><footer class="wrap"><span>ScrumDrop</span></footer>
-<dialog id="detail"><form method="dialog"><button aria-label="Закрыть" class="close">×</button></form><img id="preview" alt=""><h2 id="name"></h2><p id="rewards"></p><p id="result" role="status"></p><button type="button" class="cta" id="buy">Открыть</button></dialog>
+<dialog id="detail" aria-labelledby="name">
+  <form method="dialog"><button aria-label="Закрыть" class="close" id="case-close">×</button></form>
+  <div class="case-spotlight">
+    <img id="preview" alt="">
+    <div id="case-reel" hidden aria-hidden="true"></div>
+  </div>
+  <h2 id="name"></h2>
+  <div class="case-actions">
+    <label>Открытий<select id="case-count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    <button type="button" class="cta" id="buy">Открыть</button>
+  </div>
+  <p id="result" role="status"></p>
+  <div id="case-results" class="skin-grid"></div>
+  <h3>Содержимое кейса</h3>
+  <div id="rewards" class="skin-grid"></div>
+</dialog>
+<dialog id="upgrade-settings" aria-labelledby="upgrade-settings-title">
+  <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
+  <h2 id="upgrade-settings-title">Настройки Апгрейдера</h2>
+  <form id="upgrade-settings-form">
+    <label for="upgrade-speed">Скорость стрелки</label>
+    <select id="upgrade-speed"><option value="fast">Быстро</option><option value="normal">Средне</option><option value="slow">Медленно</option></select>
+    <fieldset>
+      <legend>Шесть кнопок шанса</legend>
+      <p>Укажи значения от 1% до 85%.</p>
+      <div id="upgrade-preset-inputs"></div>
+    </fieldset>
+    <div class="guide-actions"><button type="button" id="upgrade-settings-reset">По умолчанию</button><button type="submit" class="cta">Сохранить</button></div>
+  </form>
+</dialog>
+<dialog id="guide-dialog" aria-labelledby="guide-title">
+  <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
+  <h2 id="guide-title"></h2>
+  <img id="guide-image" alt="">
+  <div id="guide-steps" class="guide-steps" aria-label="Шаги гайда"></div>
+  <div class="guide-text" aria-live="polite"><h3 id="guide-heading"></h3><p id="guide-copy"></p></div>
+  <div class="guide-actions"><button type="button" id="guide-prev">Назад</button><button type="button" class="cta" id="guide-next">Дальше</button></div>
+</dialog>
+<dialog id="skin-confirm" aria-labelledby="skin-confirm-title">
+  <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
+  <h2 id="skin-confirm-title"></h2>
+  <div id="skin-confirm-item"></div>
+  <p id="skin-confirm-status" class="skin-status" role="status"></p>
+  <button type="button" class="cta" id="skin-confirm-apply">Подтвердить</button>
+</dialog>
 <dialog id="card-demo" aria-labelledby="card-demo-title">
 <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
 <h2 id="card-demo-title">Пополнение монет</h2>
@@ -374,9 +472,11 @@
 </div>
 <p id="top-up-status" role="status"></p>
 </dialog>
-<script src="cases.js?v=api-8"></script>
+<script src="cases.js?v=api-10"></script>
+<script src="skins.js?v=3"></script>
+<script src="guides.js?v=3"></script>
 <script src="stake.js?v=1"></script>
 <script src="poker.js?v=poker-10"></script>
-<script src="casino.js?v=5"></script>
+<script src="casino.js?v=8"></script>
 <script src="rocket.js?v=6"></script>
-<script src="admin.js?v=1"></script></body></html>
+<script src="admin.js?v=3"></script></body></html>

@@ -8,7 +8,7 @@
 BEGIN;
 
 INSERT INTO games (code, name, min_bet, max_bet, is_active) VALUES
-    ('slots',     'Слоты',                    10, 1000, TRUE),
+    ('slots',     'Слоты',                    10, 1000000, TRUE),
     ('roulette',  'Рулетка',                  10, 1000, TRUE),
     ('blackjack', 'Блэкджек',                 10, 1000, TRUE),
     ('dice',      'Кости',                    10, 1000, TRUE),
@@ -17,20 +17,7 @@ INSERT INTO games (code, name, min_bet, max_bet, is_active) VALUES
     ('minedrop',  'MineDrop',                 10, 1000, TRUE)
 ON CONFLICT (code) DO NOTHING;
 
--- Кейсы из прототипа: цена 30, картинка — файл во frontend/cases.
-INSERT INTO cases (code, name, price, image, sort_order) VALUES
-    ('orbit',    'Орбита',   30, 'cases/0.jpg', 0),
-    ('leaf',     'Листопад', 30, 'cases/1.jpg', 1),
-    ('amethyst', 'Аметист',  30, 'cases/2.jpg', 2),
-    ('impulse',  'Импульс',  30, 'cases/3.jpg', 3),
-    ('moon',     'Луна',     30, 'cases/4.jpg', 4),
-    ('prism',    'Призма',   30, 'cases/5.jpg', 5),
-    ('cassette', 'Кассета',  30, 'cases/6.jpg', 6),
-    ('flora',    'Флора',    30, 'cases/7.jpg', 7),
-    ('origami',  'Оригами',  30, 'cases/8.jpg', 8),
-    ('eclipse',  'Затмение', 30, 'cases/9.jpg', 9)
-ON CONFLICT (code) DO NOTHING;
-
+-- Старые предметы и составы нужны для истории. Активные составы задаёт миграция 009.
 INSERT INTO items (code, name, rarity) VALUES
     ('star',      'Звезда',    'common'),
     ('leaf',      'Лист',      'common'),

@@ -17,7 +17,11 @@ export async function getSlots(userId: number) {
   const [balance, recent] = await Promise.all([getBalance(pool, userId), recentBets<SlotResult>(pool, userId, game.id)]);
   return {
     ...limits(game), balance, latest: recent[0] ? slotView(recent[0]) : null,
-    history: recent.map((bet) => ({ ...summary(bet), bonus: bet.result_data.bonus })),
+    history: recent.map((bet) => ({
+      ...summary(bet),
+      bonus: bet.result_data.bonus,
+      grids: bet.result_data.spins.map((spin) => spin.grid),
+    })),
     rules: { lines: slotLines, symbols: slotSymbols.map(({ code, multiplier }) => ({ code, multiplier })), bonusSpins: slotBonusSpins, scatterCount: slotScatterCount },
   };
 }

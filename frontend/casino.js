@@ -6,7 +6,6 @@
   const $ = id => document.getElementById(id);
   const make = (name, value) => Object.assign(document.createElement(name), { textContent: value });
   const format = new Intl.NumberFormat('ru-RU');
-  const date = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const decimals = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const factor = value => '×' + decimals.format(value / 100);
   const coins = value => format.format(value) + ' ' + SD.coinWord(value);
@@ -25,6 +24,9 @@
     scatter: ['Scatter', `<circle cx="16" cy="16" r="9"/><ellipse cx="16" cy="16" rx="14" ry="4.7" transform="rotate(-28 16 16)" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 10 1.4 4.6L22 16l-4.6 1.4L16 22l-1.4-4.6L10 16l4.6-1.4Z" fill="#fff" opacity=".8"/>`],
   };
   const emptyGrid = ['cherry', 'star', 'gem', 'seven', 'wild', 'bell', 'scatter', 'cherry', 'lemon'];
+  const symbolCodes = Object.keys(symbols);
+  const reelColumns = [0, 1, 2];
+  const reelCycleLength = 6;
   const lineNames = ['Верхняя', 'Средняя', 'Нижняя', 'Диагональ ↘', 'Диагональ ↗'];
   const svgNamespace = 'http://www.w3.org/2000/svg';
   let active = null;
@@ -44,8 +46,11 @@
   }
 
   const slots = game('slots');
+  const autoButton = $('slots-auto');
+  let autoPlay = null;
   slots.presets.innerHTML = stakeControls.buttons(true);
   const grid = $('slots-grid');
+  let displayedGrid = emptyGrid;
   const reels = $('slots-frame');
   const lines = $('slots-lines');
   const winningLines = $('slots-winning-lines');
@@ -108,8 +113,10 @@
     const { data } = game;
     const balance = SD.user?.balance ?? 0;
     const canBet = data?.isActive && balance >= data.minBet;
-    game.submit.disabled = game.busy || (!game.request && !canBet);
-    game.input.disabled = game.busy || Boolean(game.request) || !canBet;
+    game.submit.disabled = game.busy || Boolean(autoPlay) || (!game.request && !canBet);
+    game.input.disabled = game.busy || Boolean(autoPlay) || Boolean(game.request) || !canBet;
+    autoButton.disabled = !autoPlay && (game.busy || Boolean(game.request) || !canBet);
+    autoButton.textContent = autoPlay ? 'Стоп' : 'Автопрокрутка';
     if (data) {
       const max = Math.min(data.maxBet, balance);
       game.input.min = data.minBet;
@@ -136,9 +143,21 @@
     game.historyList.replaceChildren(...rows.map(round => {
       const entry = make('li', '');
       const detail = make('div', '');
-      const label = round.bonus ? 'Бонусное вращение' : 'Вращение';
-      detail.append(make('strong', label), make('small', date.format(new Date(round.createdAt)) + ' · Ставка ' + coins(round.amount)));
-      const payout = make('output', round.payout ? '+' + coins(round.payout) : 'Без выплаты');
+      const grids = make('span', '');
+      grids.className = 'slot-history-grids';
+      for (const [index, codes] of round.grids.entries()) {
+        const symbolsGrid = make('span', '');
+        symbolsGrid.className = 'slot-history-grid';
+        symbolsGrid.setAttribute('role', 'img');
+        const label = codes.map(code => symbols[code][0]).join(', ');
+        symbolsGrid.setAttribute('aria-label', index ? `Бонус ${index}: ${label}` : label);
+        symbolsGrid.title = label;
+        symbolsGrid.append(...codes.map(symbolIcon));
+        grids.append(symbolsGrid);
+      }
+      detail.append(grids, make('small', 'Ставка ' + coins(round.amount)));
+      const payout = make('output', (round.payout ? '+' : '') + coins(round.payout));
+      payout.setAttribute('aria-label', 'Выплата');
       payout.dataset.tone = round.payout ? 'win' : 'loss';
       entry.append(detail, payout);
       return entry;
@@ -177,19 +196,75 @@
     winningLines.hidden = !wins.length;
   }
 
+  function slotCell(code) {
+    const cell = make('div', '');
+    cell.className = 'slot-cell';
+    cell.append(symbolIcon(code), make('strong', symbols[code][0]));
+    return cell;
+  }
+
+  function reelCodes(codes, column) {
+    return [codes[column], codes[column + 3], codes[column + 6]];
+  }
+
+  function paintReels(cellsForColumn) {
+    grid.replaceChildren(...reelColumns.map(column => {
+      const reel = make('div', '');
+      reel.className = 'slot-reel';
+      const track = make('div', '');
+      track.className = 'slot-track';
+      track.append(...cellsForColumn(column));
+      reel.append(track);
+      return reel;
+    }));
+  }
+
   function paintSlots(frame) {
+    displayedGrid = frame?.grid ?? emptyGrid;
     const wins = frame?.wins ?? [];
     const highlighted = new Set(wins.flatMap(line => line.cells));
+    const bonus = frame?.scatters >= (slots.data?.rules.scatterCount ?? 3);
+    grid.classList.remove('is-spinning');
+    grid.removeAttribute('aria-hidden');
     reels.classList.remove('is-paying');
-    grid.replaceChildren(...(frame?.grid ?? emptyGrid).map((code, index) => {
-      const cell = make('div', '');
-      cell.className = 'slot-cell';
-      cell.classList.toggle('is-win', highlighted.has(index));
-      cell.classList.toggle('is-bonus', code === 'scatter' && frame?.scatters >= (slots.data?.rules.scatterCount ?? 3));
-      cell.append(symbolIcon(code), make('strong', symbols[code][0]));
+    paintReels(column => reelCodes(displayedGrid, column).map((code, row) => {
+      const cell = slotCell(code);
+      cell.classList.toggle('is-win', highlighted.has(row * 3 + column));
+      cell.classList.toggle('is-bonus', code === 'scatter' && bonus);
       return cell;
     }));
     paintLines(wins);
+  }
+
+  function startReels() {
+    if (reducedMotion.matches) {
+      paintSlots({ grid: displayedGrid });
+      return;
+    }
+    reels.classList.remove('is-paying');
+    paintLines([]);
+    paintReels(column => {
+      const visible = reelCodes(displayedGrid, column);
+      const cycle = [...visible, ...reelColumns.map(() => symbolCodes[Math.floor(Math.random() * symbolCodes.length)])];
+      return [...cycle, ...visible].map(slotCell);
+    });
+    grid.setAttribute('aria-hidden', 'true');
+    grid.classList.add('is-spinning');
+  }
+
+  async function stopReels(frame) {
+    if (reducedMotion.matches || !grid.classList.contains('is-spinning')) return;
+    const tracks = [...grid.querySelectorAll('.slot-track')];
+    const offsets = tracks.map(track => (track.getAnimations()[0]?.effect.getComputedTiming().progress ?? 0) * reelCycleLength);
+    grid.classList.remove('is-spinning');
+    await Promise.allSettled(tracks.map((track, column) => {
+      const end = track.children.length;
+      track.append(...reelCodes(frame.grid, column).map(slotCell));
+      return track.animate([
+        { transform: `translateY(calc(-${offsets[column]} * var(--slot-step)))` },
+        { transform: `translateY(calc(-${end} * var(--slot-step)))` },
+      ], { duration: 460 + column * 95, easing: 'cubic-bezier(.15, .55, .35, 1)', fill: 'forwards' }).finished;
+    }));
   }
 
   function paintPaytable(rules) {
@@ -198,7 +273,6 @@
       entry.append(symbolIcon(code), make('span', symbols[code][0]), make('strong', multiplier ? factor(multiplier) : 'Бонус'));
       return entry;
     }));
-    $('slots-bonus-rule').textContent = `${rules.scatterCount} или больше Scatter в любом месте открывают ${rules.bonusSpins} бесплатных вращения.`;
   }
 
   function finishSlots(round, animateWin = false) {
@@ -217,14 +291,14 @@
   async function spin(stake, token) {
     $('slots-mode').textContent = 'Вращение';
     setResult(slots, 'Барабаны вращаются…');
-    paintSlots();
-    grid.classList.add('is-spinning');
-    const [data] = await Promise.all([SD.api('/slots/spin', { method: 'POST', body: stake }), delay(530)]);
+    startReels();
+    const [data] = await Promise.all([SD.api('/slots/spin', { method: 'POST', body: stake }), delay(360)]);
     if (token !== sessionVersion) return;
     slots.request = null;
     SD.setBalance(data.balance);
     const { round } = data;
-    grid.classList.remove('is-spinning');
+    await stopReels(round.result.spins[0]);
+    if (token !== sessionVersion) return;
     if (round.result.bonus) {
       const frames = round.result.spins;
       paintSlots(frames[0]);
@@ -235,11 +309,11 @@
         await delay(700);
         if (token !== sessionVersion) return;
         $('slots-mode').textContent = `Бонус ${i} / ${frames.length - 1}`;
-        paintSlots();
-        grid.classList.add('is-spinning');
-        await delay(390);
+        startReels();
+        await delay(210);
         if (token !== sessionVersion) return;
-        grid.classList.remove('is-spinning');
+        await stopReels(frames[i]);
+        if (token !== sessionVersion) return;
         paintSlots(frames[i]);
         celebrate(frames[i]);
         setResult(slots, frames[i].payout ? `Выплата ${coins(frames[i].payout)}` : 'Без выплаты в этом вращении.', frames[i].payout ? 'win' : '');
@@ -249,7 +323,7 @@
     }
     slots.data.latest = round;
     finishSlots(round, !round.result.bonus);
-    addToHistory(slots, { ...round, bonus: round.result.bonus });
+    addToHistory(slots, { ...round, grids: round.result.spins.map(frame => frame.grid) });
   }
 
   async function load(game) {
@@ -275,60 +349,84 @@
     }
   }
 
-  function completeAction(game) {
-    game.busy = false;
-    controls(game);
-  }
-
   function stakeError(game, error) {
     if (error.status && error.status < 500) game.request = null;
     if (typeof error.details?.balance === 'number') SD.setBalance(error.details.balance);
-    grid.classList.remove('is-spinning');
     if (slots.data.latest) finishSlots(slots.data.latest);
     else {
+      paintSlots();
       $('slots-mode').textContent = `${slots.data.rules.lines.length} линий`;
       setResult(slots, 'Выберите ставку, чтобы запустить барабаны.');
     }
     setError(game, error.message);
   }
 
-  {
-    const game = slots;
-    game.presets.addEventListener('click', event => {
-      const preset = event.target.closest('button[data-stake]');
-      if (preset) game.input.value = stakeControls.adjust(game.input.valueAsNumber, preset.dataset.stake, Number(game.input.min), Number(game.input.max));
-    });
-    game.reload.addEventListener('click', () => load(game));
-    game.form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (game.busy || !game.data) return;
-      prepareSound();
-      const token = sessionVersion;
-      game.request ??= { amount: Number(game.input.value), requestId: SD.uuid() };
-      game.busy = true;
-      controls(game);
-      setError(game);
-      try {
-        await spin(game.request, token);
-      } catch (error) {
-        if (token !== sessionVersion) return;
-        stakeError(game, error);
-      } finally {
-        if (token === sessionVersion) completeAction(game);
+  async function submitSpin(amount) {
+    const token = sessionVersion;
+    slots.request ??= { amount, requestId: SD.uuid() };
+    slots.busy = true;
+    controls(slots);
+    setError(slots);
+    try {
+      await spin(slots.request, token);
+      return token === sessionVersion;
+    } catch (error) {
+      if (token === sessionVersion) stakeError(slots, error);
+      return false;
+    } finally {
+      if (token === sessionVersion) {
+        slots.busy = false;
+        controls(slots);
       }
-    });
+    }
   }
+
+  slots.presets.addEventListener('click', event => {
+    const preset = event.target.closest('button[data-stake]');
+    if (preset) slots.input.value = stakeControls.adjust(slots.input.valueAsNumber, preset.dataset.stake, Number(slots.input.min), Number(slots.input.max));
+  });
+  slots.reload.addEventListener('click', () => load(slots));
+  slots.form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (slots.busy || autoPlay || !slots.data) return;
+    prepareSound();
+    void submitSpin(slots.input.valueAsNumber);
+  });
+
+  autoButton.addEventListener('click', async () => {
+    if (autoPlay) {
+      autoPlay = null;
+      controls(slots);
+      return;
+    }
+    if (autoButton.disabled || !slots.form.reportValidity()) return;
+    prepareSound();
+    const run = { amount: slots.input.valueAsNumber };
+    autoPlay = run;
+    const canContinue = () => autoPlay === run && slots.data?.isActive && (SD.user?.balance ?? 0) >= run.amount;
+    try {
+      while (canContinue()) {
+        if (!await submitSpin(run.amount) || !canContinue()) break;
+        await delay(450);
+      }
+    } finally {
+      if (autoPlay === run) {
+        autoPlay = null;
+        controls(slots);
+      }
+    }
+  });
 
   document.addEventListener('scrumdrop:user', ({ detail }) => {
     if (account !== (detail?.id ?? null)) {
       account = detail?.id ?? null;
       sessionVersion += 1;
+      autoPlay = null;
       slots.data = slots.request = null;
       slots.busy = false;
       slots.input.value = 10;
       setError(slots);
       renderHistory(slots);
-      grid.classList.remove('is-spinning');
       paintSlots();
       $('slots-mode').textContent = '5 линий';
       setResult(slots, 'Выберите ставку, чтобы запустить барабаны.');
