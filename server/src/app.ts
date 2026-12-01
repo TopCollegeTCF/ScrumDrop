@@ -25,13 +25,24 @@ const securityHeaders: RequestHandler = (_req, res, next) => {
   next();
 };
 
-function isAllowedOrigin(origin: string, host: string | undefined): boolean {
+function isAllowedOrigin(origin: string, hosts: (string | undefined)[]): boolean {
   if (config.corsOrigins.includes(origin)) return true;
   try {
-    return new URL(origin).host === host;
+    const host = new URL(origin).host;
+    return hosts.some((h) => h === host);
   } catch {
     return false;
   }
+}
+
+/**
+ * Под каким адресом сайт открыт у пользователя. За прокси хостинга (TRUST_PROXY) заголовок Host
+ * может быть внутренним, например app:3000, — тогда публичный адрес приходит в X-Forwarded-Host.
+ */
+function publicHosts(req: Parameters<RequestHandler>[0]): (string | undefined)[] {
+  const hosts = [req.get('host')];
+  if (config.trustProxy) hosts.push(...(req.get('x-forwarded-host')?.split(',').map((h) => h.trim()) ?? []));
+  return hosts;
 }
 
 /** CORS для отдельного dev-фронтенда (CORS_ORIGINS) и защита от CSRF по заголовку Origin. */
@@ -50,7 +61,7 @@ const originGuard: RequestHandler = (req, res, next) => {
     }
   }
   const safe = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
-  if (!safe && origin && !isAllowedOrigin(origin, req.get('host'))) {
+  if (!safe && origin && !isAllowedOrigin(origin, publicHosts(req))) {
     throw new HttpError(403, 'forbidden_origin', 'Запрос с чужого сайта отклонён');
   }
   next();

@@ -16,10 +16,10 @@ npm install
 **1. База данных** — один из вариантов:
 
 ```powershell
-docker compose up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
 ```
 
-Это команда из корня проекта: поднимает PostgreSQL и Redis. Без Docker можно запустить локальный PostgreSQL 16 в отдельном терминале:
+Это команда из корня проекта: поднимает только PostgreSQL и Redis и открывает их порты для сервера на вашем компьютере. (Просто `docker compose up -d --build` запускает весь сайт в Docker, включая сервер, — так он работает на хостинге.) Без Docker можно запустить локальный PostgreSQL 16 в отдельном терминале:
 
 ```powershell
 npm run db:local
@@ -37,6 +37,8 @@ npm run dev
 Чтобы открыть сайт с телефона в той же сети, используйте `http://<IP компьютера>:3000`.
 
 Настройки — в `server/.env`, образец в [`.env.example`](.env.example). По умолчанию подходит строка подключения из `docker-compose.yml`.
+
+**В Docker и на хостинге.** `Dockerfile` в корне собирает сайт (Node.js 22, только рабочие зависимости), `docker-compose.yml` запускает его вместе с PostgreSQL и Redis: сервис `app` слушает порт 3000, к базе обращается по имени `postgres`, к Redis — `redis`. При старте сервер ждёт базу до `DB_WAIT_SECONDS` секунд (по умолчанию 60). За прокси хостинга включён `TRUST_PROXY=1`: сервер берёт настоящий IP посетителя и публичный адрес сайта из заголовков `X-Forwarded-*`. В production по умолчанию выключено демо-пополнение монет — в `docker-compose.yml` оно включено явно (`DEMO_TOP_UP`).
 
 | Команда | Что делает |
 |---|---|

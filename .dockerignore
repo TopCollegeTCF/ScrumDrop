@@ -1,0 +1,7 @@
+**/node_modules
+server/.pgdata
+server/.env
+.git
+.idea
+docs
+*.log

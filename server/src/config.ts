@@ -45,6 +45,8 @@ export const config = {
   host: str('HOST', '0.0.0.0'),
   databaseUrl: str('DATABASE_URL', 'postgresql://scrumdrop:scrumdrop@localhost:5432/scrumdrop'),
   migrateOnStart: bool('DB_MIGRATE_ON_START', true),
+  // Сколько секунд при старте ждать, пока поднимется база (в Docker она стартует дольше сервера).
+  dbWaitSeconds: int('DB_WAIT_SECONDS', 60, 0, 600),
 
   // Redis необязателен: без него сервер работает с локальным rate limit и без кэша.
   redisUrl: str('REDIS_URL', 'redis://localhost:6379'),

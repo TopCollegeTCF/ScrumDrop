@@ -9,17 +9,10 @@ PostgreSQL-схема ScrumDrop: пользователи и сессии, ке�
 ### Docker
 
 ```bash
-docker compose up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
 ```
 
-Compose поднимает PostgreSQL 16 на `localhost:5432`. При первом запуске автоматически выполняются:
-
-- `db/migrations/001_init.sql` — таблицы, ограничения, индексы;
-- `db/migrations/002_cases_auth.sql` — сессии, кейсы, предметы, открытия, инвентарь, новые типы операций;
-- `db/migrations/003_poker.sql` — покерные столы (`poker_sessions`) и история раздач (`poker_hands`);
-- `db/seed.sql` — семь игр (у покера бай-ин 40–400), десять кейсов и одиннадцать предметов.
-
-Если volume создан до появления новых миграций, Docker их уже не выполнит — запустите сервер или `npm run db:migrate`.
+Поднимает PostgreSQL 16 на `localhost:5432` (и Redis на `6379`) для сервера, запущенного на компьютере (`npm run dev`). Таблицы и справочники создаёт сервер при старте: все `db/migrations/*.sql` по порядку и `db/seed.sql` (семь игр, десять кейсов, одиннадцать предметов). Отдельно это делает `npm run db:migrate` в папке `server`.
 
 Строка подключения:
 
@@ -27,7 +20,9 @@ Compose поднимает PostgreSQL 16 на `localhost:5432`. При перв�
 postgresql://scrumdrop:scrumdrop@localhost:5432/scrumdrop
 ```
 
-Остановить базу:
+Просто `docker compose up -d --build` запускает весь сайт в Docker — сервер, базу и Redis; так проект работает и на хостинге. Там база наружу не открыта, сервер обращается к ней по имени сервиса `postgres`.
+
+Остановить:
 
 ```bash
 docker compose down
@@ -37,10 +32,9 @@ docker compose down
 
 ```bash
 docker compose down -v
-docker compose up -d
 ```
 
-`down -v` удаляет volume с данными. Init-скрипты выполняются только при создании пустого volume.
+`down -v` удаляет том `scrumdrop_pgdata` с данными; при следующем запуске сервер создаст таблицы заново.
 
 ### Без Docker
 

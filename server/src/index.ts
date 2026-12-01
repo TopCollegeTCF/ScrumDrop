@@ -13,15 +13,34 @@ function explainDbError(error: unknown) {
     console.error(
       `\nНе удалось подключиться к PostgreSQL (${code}).\n` +
         `Проверьте DATABASE_URL и что база запущена:\n` +
-        `  docker compose up -d      — из корня проекта, если есть Docker\n` +
+        `  docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis — из корня проекта\n` +
         `  npm run db:local          — локальный PostgreSQL без Docker (в отдельном терминале)\n`,
     );
   }
 }
 
+/** Ошибки «база ещё не готова»: в Docker сервер часто стартует раньше PostgreSQL. */
+const NOT_READY = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ECONNRESET', '57P03']);
+
+/** Подключение к базе с ожиданием до DB_WAIT_SECONDS, затем миграции. */
+async function prepareDatabase() {
+  const deadline = Date.now() + config.dbWaitSeconds * 1000;
+  for (;;) {
+    try {
+      if (config.migrateOnStart) await runMigrations(pool, (message) => console.log(message));
+      else await pool.query('SELECT 1');
+      return;
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (!code || !NOT_READY.has(code) || Date.now() >= deadline) throw error;
+      console.log(`PostgreSQL ещё недоступен (${code}) — жду 2 секунды…`);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+}
+
 try {
-  if (config.migrateOnStart) await runMigrations(pool, (message) => console.log(message));
-  else await pool.query('SELECT 1');
+  await prepareDatabase();
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   explainDbError(error);
