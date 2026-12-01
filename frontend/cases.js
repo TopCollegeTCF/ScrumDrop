@@ -366,18 +366,18 @@ function renderAvatarOptions() {
 // ---------------------------------------------------------------------------
 // Пополнение (демо, виртуальные монеты)
 // ---------------------------------------------------------------------------
-function openTopUp() {
+const topUpDialog = get('card-demo');
+const topUpButtons = topUpDialog.querySelectorAll('[data-amount]');
+get('top-up').onclick = () => {
   get('top-up-status').textContent = '';
-  if (!get('card-demo').open) get('card-demo').showModal();
-}
-get('top-up').onclick = openTopUp;
+  if (!topUpDialog.open) topUpDialog.showModal();
+};
 
-for (const button of document.querySelectorAll('[data-amount]')) {
+for (const button of topUpButtons) {
   button.onclick = async () => {
     const amount = Number(button.dataset.amount);
     if (!pendingTopUp || pendingTopUp.amount !== amount) pendingTopUp = { amount, requestId: uuid() };
-    const buttons = document.querySelectorAll('[data-amount]');
-    buttons.forEach(b => { b.disabled = true; });
+    topUpButtons.forEach(b => { b.disabled = true; });
     get('top-up-status').textContent = 'Пополняем…';
     try {
       const data = await api('/wallet/top-up', { method: 'POST', body: pendingTopUp });
@@ -389,7 +389,7 @@ for (const button of document.querySelectorAll('[data-amount]')) {
       if (error.status !== 0) pendingTopUp = null;
       get('top-up-status').textContent = error.message;
     } finally {
-      buttons.forEach(b => { b.disabled = false; });
+      topUpButtons.forEach(b => { b.disabled = false; });
     }
   };
 }
@@ -469,6 +469,7 @@ function showPage() {
   window.ScrumDropRocket?.route(activity);
   get('auth').hidden = !authPage;
   get('account').hidden = !inAccount;
+  if (!inAccount && topUpDialog.open) topUpDialog.close();
   for (const link of document.querySelectorAll('.main-nav a')) {
     if (!inAccount && !authPage && link.hash === (activity || '#catalog')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -581,7 +582,6 @@ window.ScrumDrop = Object.freeze({
   uuid,
   coins,
   coinWord,
-  openTopUp,
   openLogin(hash) {
     afterAuth = { hash };
     location.hash = '#login';

@@ -5,6 +5,7 @@
 // и возвращается, когда игрок встаёт из-за стола. Общие функции — из cases.js (window.ScrumDrop).
 (() => {
   const SD = window.ScrumDrop;
+  const stakeControls = window.ScrumDropStake;
   const section = document.getElementById('poker');
   const root = document.getElementById('poker-app');
   const toast = document.getElementById('poker-toast');
@@ -102,24 +103,20 @@
     if (!cfg.isActive) {
       blocker = '<p class="blocker">Покер временно отключён администратором.</p>';
     } else if (store.balance < cfg.minBuyIn) {
-      blocker = `<div class="blocker"><p>Чтобы сесть за стол, нужно хотя бы ${SD.coins(cfg.minBuyIn)}, а на балансе ${SD.coins(store.balance)}.</p>
-        <button type="button" class="btn primary" data-action="top-up">Пополнить баланс</button></div>`;
+      blocker = `<p class="blocker">Чтобы сесть за стол, нужно хотя бы ${SD.coins(cfg.minBuyIn)}, а на балансе ${SD.coins(store.balance)}.</p>`;
     }
 
     const botButtons = Array.from({ length: cfg.maxBots }, (_, i) => i + 1).map(n =>
       `<label class="seg-item${n === form.bots ? ' on' : ''}"><input type="radio" name="bots" value="${n}"${n === form.bots ? ' checked' : ''}>${n}</label>`).join('');
     const opponents = cfg.bots.slice(0, form.bots).map(b => `<span class="opp"><b>${esc(b.name)}</b> ${esc(b.style)}</span>`).join('');
 
-    const presets = [[cfg.minBuyIn, 'Мин'], [50 * bb, '50 ББ'], [100 * bb, '100 ББ'], [maxBuy, 'Макс']]
-      .filter(([v], i, all) => v >= cfg.minBuyIn && v <= maxBuy && all.findIndex(([w]) => w === v) === i)
-      .map(([v, label]) => `<button type="button" class="chip-btn" data-action="buyin-preset" data-v="${v}">${label}</button>`)
-      .join('');
-
     const sitForm = `<form class="sit-form">
-      <div class="field">
-        <div class="field-head"><label for="pk-buyin">Бай-ин</label><output name="buyInOut" for="pk-buyin">${fmt(form.buyIn)}</output></div>
+      <div class="game-widget field">
+        <label for="pk-buyin-num">Бай-ин</label>
+        <div class="casino-input"><input type="number" id="pk-buyin-num" name="buyInNum" min="${cfg.minBuyIn}" max="${maxBuy}" step="1" value="${form.buyIn}" inputmode="numeric"><span>монет</span></div>
+        <label class="sr-only" for="pk-buyin">Ползунок бай-ина</label>
         <input type="range" id="pk-buyin" name="buyIn" min="${cfg.minBuyIn}" max="${maxBuy}" step="1" value="${form.buyIn}" aria-describedby="pk-buyin-hint">
-        <div class="presets">${presets}</div>
+        <div class="casino-presets" aria-label="Изменение бай-ина">${stakeControls.buttons(store.busy)}</div>
         <div class="hint" id="pk-buyin-hint">${buyInHint(form.buyIn)}</div>
       </div>
       <fieldset class="field">
@@ -127,18 +124,16 @@
         <div class="seg">${botButtons}</div>
         <div class="opps">${opponents}</div>
       </fieldset>
-      <button class="btn primary big" type="submit" name="sit"${store.busy ? ' disabled' : ''}>Сесть за стол</button>
+      <button class="casino-button" type="submit" name="sit"${store.busy ? ' disabled' : ''}>Сесть за стол</button>
     </form>`;
 
     return `
     <div class="lobby">
       ${store.notice ? `<p class="pk-notice" role="status">${esc(store.notice)}</p>` : ''}
-      <div class="panel lobby-hero">
+      <div class="panel lobby-hero game-scene">
         <div class="hero-text">
-          <h2>Техасский холдем</h2>
-          <p class="lead">No-Limit, блайнды ${cfg.smallBlind}/${bb}. Соперники — боты с разным характером.
-          Бай-ин списывается с баланса монет, а когда вы встаёте из-за стола, все фишки возвращаются на баланс: одна фишка — одна монета.</p>
-          <p class="lobby-balance">На балансе <i class="chip" aria-hidden="true"></i><b>${fmt(store.balance)}</b> ${SD.coinWord(store.balance)}</p>
+          <h2>Стол No-Limit</h2>
+          <p class="lead">Блайнды ${cfg.smallBlind}/${bb}. Выберите бай-ин и количество соперников. Когда вы встанете из-за стола, оставшиеся фишки вернутся на баланс.</p>
         </div>
         ${blocker || sitForm}
       </div>
@@ -269,14 +264,15 @@
     if (L.canRaise) {
       const presets = raisePresets(view, L).map(p => `<button type="button" class="chip-btn" data-action="preset" data-to="${p.to}">${p.label}</button>`).join('');
       raise = `
-        <div class="raise">
-          <div class="presets">${presets}</div>
+        <div class="raise game-widget">
           <div class="raise-row">
             <label class="sr-only" for="pk-raise">Сумма ставки</label>
             <input type="range" id="pk-raise" name="raise" min="${L.minRaiseTo}" max="${L.maxRaiseTo}" step="1" value="${ctx.raiseTo}">
             <label class="sr-only" for="pk-raise-num">Сумма ставки числом</label>
-            <input type="number" id="pk-raise-num" name="raiseNum" min="${L.minRaiseTo}" max="${L.maxRaiseTo}" value="${ctx.raiseTo}">
+            <div class="casino-input"><input type="number" id="pk-raise-num" name="raiseNum" min="${L.minRaiseTo}" max="${L.maxRaiseTo}" value="${ctx.raiseTo}" inputmode="numeric"></div>
           </div>
+          <div class="casino-presets" aria-label="Изменение суммы рейза">${stakeControls.buttons()}</div>
+          <div class="presets" aria-label="Ставки от банка">${presets}</div>
         </div>
         <button type="button" class="btn aggr" data-action="raise">${raiseLabel(view, ctx.raiseTo, L)} <kbd>R</kbd></button>`;
     }
@@ -326,7 +322,7 @@
     const st = session.stats;
     return `
     <div class="table-screen">
-      <div class="table-col">
+      <div class="table-col game-scene">
         <div class="table-bar">
           <div class="tb-info">
             <b>Раздача #${view.handNo}</b>
@@ -345,14 +341,14 @@
             ${seats}
           </div></div>
         </div>
-        <div class="controls">${controlsHtml(ctx)}</div>
+        <div class="controls game-dock">${controlsHtml(ctx)}</div>
       </div>
       <aside class="side-col">
-        <div data-slot="combos"></div>
         <section class="log-col" aria-label="Ход раздачи">
           <h3>Ход раздачи</h3>
           <ol class="log">${view.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
         </section>
+        <div data-slot="combos"></div>
       </aside>
     </div>`;
   }
@@ -481,7 +477,7 @@
     // Фокус пропал вместе со старой разметкой — возвращаем его на ту же кнопку или на первое действие.
     if (focusKey && (!document.activeElement || document.activeElement === document.body)) {
       const target = root.querySelector(focusKey + ':not(:disabled)') ||
-        root.querySelector('.controls button:not(:disabled), [name="sit"]:not(:disabled), [data-action="top-up"], [data-action="retry"]');
+        root.querySelector('.controls button:not(:disabled), [name="sit"]:not(:disabled), [data-action="retry"]');
       target?.focus({ preventScroll: true });
     }
   }
@@ -716,10 +712,10 @@
     if (!cfg || !Number.isFinite(value)) return;
     const v = Math.max(cfg.minBuyIn, Math.min(cfg.maxBuyIn, store.balance, Math.round(value)));
     store.form.buyIn = v;
-    const out = root.querySelector('output[name=buyInOut]');
+    const number = root.querySelector('input[name=buyInNum]');
     const range = root.querySelector('input[name=buyIn]');
     const hint = root.querySelector('#pk-buyin-hint');
-    if (out) out.textContent = fmt(v);
+    if (number && document.activeElement !== number) number.value = String(v);
     if (range) range.value = String(v);
     if (hint) hint.textContent = buyInHint(v);
   }
@@ -728,8 +724,18 @@
   // События
   // ---------------------------------------------------------------------------
   root.addEventListener('click', event => {
-    const el = event.target.closest('[data-action]');
+    const el = event.target.closest('[data-action], button[data-stake]');
     if (!el || el.disabled) return;
+    if (el.dataset.stake) {
+      if (el.closest('.raise')) {
+        const legal = store.view?.legal;
+        if (legal?.canRaise) setRaise(stakeControls.adjust(store.raiseTo, el.dataset.stake, legal.minRaiseTo, legal.maxRaiseTo));
+      } else {
+        const cfg = store.config;
+        if (cfg?.isActive) setBuyIn(stakeControls.adjust(store.form.buyIn, el.dataset.stake, cfg.minBuyIn, Math.min(cfg.maxBuyIn, store.balance)));
+      }
+      return;
+    }
     switch (el.dataset.action) {
       case 'fold': act({ type: 'fold' }); break;
       case 'check': act({ type: 'check' }); break;
@@ -753,8 +759,6 @@
         render();
         break;
       case 'to-lobby': toLobby().catch(showError); break;
-      case 'buyin-preset': setBuyIn(Number(el.dataset.v)); break;
-      case 'top-up': SD.openTopUp(); break;
       case 'retry':
         store.fatal = '';
         render();
@@ -766,7 +770,7 @@
   root.addEventListener('input', event => {
     const t = event.target;
     if (t.name === 'raise' || t.name === 'raiseNum') setRaise(Number(t.value));
-    if (t.name === 'buyIn') setBuyIn(Number(t.value));
+    if (t.name === 'buyIn' || t.name === 'buyInNum') setBuyIn(Number(t.value));
   });
 
   root.addEventListener('change', event => {
@@ -776,6 +780,7 @@
       render();
     }
     if (t.name === 'raiseNum') t.value = String(store.raiseTo);
+    if (t.name === 'buyInNum') t.value = String(store.form.buyIn);
   });
 
   root.addEventListener('submit', event => {

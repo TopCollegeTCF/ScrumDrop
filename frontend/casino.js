@@ -2,6 +2,7 @@
 
 (() => {
   const SD = window.ScrumDrop;
+  const stakeControls = window.ScrumDropStake;
   const $ = id => document.getElementById(id);
   const make = (name, value) => Object.assign(document.createElement(name), { textContent: value });
   const format = new Intl.NumberFormat('ru-RU');
@@ -24,14 +25,15 @@
     const form = root.querySelector('form');
     return {
       code, root, form, input: form.elements.amount, submit: form.querySelector('[type=submit]'),
-      result: root.querySelector('[data-result]'), error: root.querySelector('[data-error]'), balance: root.querySelector('[data-balance]'),
-      reload: root.querySelector('[data-reload]'), topup: root.querySelector('[data-topup]'), presets: root.querySelector('[data-presets]'),
+      result: root.querySelector('[data-result]'), error: root.querySelector('[data-error]'),
+      reload: root.querySelector('[data-reload]'), presets: root.querySelector('[data-presets]'),
       historyList: root.querySelector('[data-history]'), empty: root.querySelector('[data-empty]'),
-      data: null, request: null, busy: false, balanceBeforeAnimation: null,
+      data: null, request: null, busy: false,
     };
   }
 
   const slots = game('slots');
+  slots.presets.innerHTML = stakeControls.buttons(true);
   const grid = $('slots-grid');
 
   function setResult(game, message, tone = '') {
@@ -47,30 +49,20 @@
 
   function controls(game) {
     const { data } = game;
-    const balance = game.balanceBeforeAnimation ?? SD.user?.balance ?? 0;
-    game.balance.textContent = SD.user ? coins(balance) : '—';
+    const balance = SD.user?.balance ?? 0;
     const canBet = data?.isActive && balance >= data.minBet;
     game.submit.disabled = game.busy || (!game.request && !canBet);
     game.input.disabled = game.busy || Boolean(game.request) || !canBet;
-    game.topup.hidden = !data?.isActive || balance >= data.minBet || game.busy || Boolean(game.request);
     if (data) {
       const max = Math.min(data.maxBet, balance);
       game.input.min = data.minBet;
       game.input.max = Math.max(data.minBet, max);
-      const amounts = [data.minBet, 25, 50, 100, max].filter((value, i, all) => value >= data.minBet && value <= max && all.indexOf(value) === i);
-      const presetKey = amounts.join(',');
-      if (game.presets.dataset.key !== presetKey) {
-        game.presets.dataset.key = presetKey;
-        game.presets.replaceChildren(...amounts.map(amount => {
-          const button = make('button', format.format(amount));
-          button.type = 'button';
-          button.dataset.amount = amount;
-          return button;
-        }));
-      }
-      for (const preset of game.presets.children) preset.disabled = game.input.disabled;
     }
-    game.submit.textContent = game.busy ? 'Подождите…' : game.request ? 'Повторить запрос' : 'Крутить барабаны';
+    for (const preset of game.presets.children) preset.disabled = game.input.disabled;
+    if (game.busy) game.submit.textContent = 'Подождите…';
+    else if (game.request) game.submit.textContent = 'Повторить запрос';
+    else if (data?.isActive && balance < data.minBet) game.submit.textContent = 'Недостаточно монет';
+    else game.submit.textContent = 'Крутить барабаны';
   }
 
   function setData(game, data) {
@@ -141,7 +133,6 @@
   const delay = ms => new Promise(resolve => setTimeout(resolve, reducedMotion.matches ? Math.min(ms, 140) : ms));
 
   async function spin(stake, token) {
-    slots.balanceBeforeAnimation = SD.user.balance;
     $('slots-mode').textContent = 'Вращение';
     setResult(slots, 'Барабаны вращаются…');
     grid.classList.add('is-spinning');
@@ -200,7 +191,6 @@
 
   function completeAction(game) {
     game.busy = false;
-    game.balanceBeforeAnimation = null;
     controls(game);
   }
 
@@ -219,10 +209,9 @@
   {
     const game = slots;
     game.presets.addEventListener('click', event => {
-      const preset = event.target.closest('button[data-amount]');
-      if (preset) game.input.value = preset.dataset.amount;
+      const preset = event.target.closest('button[data-stake]');
+      if (preset) game.input.value = stakeControls.adjust(game.input.valueAsNumber, preset.dataset.stake, Number(game.input.min), Number(game.input.max));
     });
-    game.topup.addEventListener('click', () => SD.openTopUp());
     game.reload.addEventListener('click', () => load(game));
     game.form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -247,11 +236,9 @@
     if (account !== (detail?.id ?? null)) {
       account = detail?.id ?? null;
       sessionVersion += 1;
-      slots.data = slots.request = slots.balanceBeforeAnimation = null;
+      slots.data = slots.request = null;
       slots.busy = false;
       slots.input.value = 10;
-      slots.presets.dataset.key = '';
-      slots.presets.replaceChildren();
       setError(slots);
       renderHistory(slots);
       grid.classList.remove('is-spinning');

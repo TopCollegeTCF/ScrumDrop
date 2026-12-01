@@ -2,14 +2,18 @@
 
 (() => {
   const SD = window.ScrumDrop;
+  const stakeControls = window.ScrumDropStake;
   const $ = id => document.getElementById('rocket-' + id);
   const stage = $('stage');
   const canvas = $('chart');
   const ctx = canvas.getContext('2d');
+  const explosion = $('explosion');
   const form = $('bet-form');
   const amount = $('amount');
   const auto = $('auto');
-  const autoToggle = $('auto-toggle');
+  const presets = $('presets');
+  const autoPresets = $('auto-presets');
+  presets.innerHTML = stakeControls.buttons(true);
   const submit = $('bet-button');
   const cashout = $('cashout');
   const number = new Intl.NumberFormat('ru-RU');
@@ -31,8 +35,11 @@
   let ownResult = null;
   let historyKey = '';
   let rosterKey = '';
+  let animatedCrash = null;
+  let explosionEndsAt = 0;
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const node = (tag, value) => Object.assign(document.createElement(tag), { textContent: value });
+  const autoHundredths = value => Math.round(Number(value.trim().replace(',', '.')) * 100);
 
   function showError(text = '') {
     setText($('error'), text);
@@ -44,10 +51,9 @@
     if (historyKey === key) return;
     historyKey = key;
     $('history-empty').hidden = Boolean(history.length);
-    $('history').replaceChildren(...history.map(({ id, multiplier }) => {
+    $('history').replaceChildren(...history.map(({ multiplier }) => {
       const chip = node('li', factor(multiplier));
       chip.dataset.tier = multiplier >= 500 ? 'high' : multiplier >= 200 ? 'medium' : multiplier === 100 ? 'instant' : 'low';
-      chip.title = 'Раунд ' + id;
       return chip;
     }));
   }
@@ -104,8 +110,7 @@
     $('cash').hidden = !bet;
     submit.disabled = busy || Boolean(waitingForBet);
     amount.disabled = busy || !user || !room?.isActive || Boolean(pending);
-    autoToggle.disabled = amount.disabled;
-    auto.disabled = amount.disabled || !autoToggle.checked;
+    auto.disabled = amount.disabled;
     if (!user) setText(submit, 'Войти, чтобы поставить');
     else if (busy) setText(submit, 'Подождите…');
     else if (!room || !room.isActive) setText(submit, 'Ставки недоступны');
@@ -117,23 +122,14 @@
       const max = Math.min(room.maxBet, balance);
       amount.min = room.minBet;
       amount.max = Math.max(room.minBet, max);
-      const values = [room.minBet, 25, 50, 100, max].filter((value, index, list) => value >= room.minBet && value <= max && list.indexOf(value) === index);
-      const key = values.join(',');
-      if ($('presets').dataset.key !== key) {
-        $('presets').dataset.key = key;
-        $('presets').replaceChildren(...values.map(value => {
-          const button = node('button', number.format(value));
-          button.type = 'button';
-          button.dataset.value = value;
-          return button;
-        }));
-      }
-    } else if ($('presets').childElementCount) {
-      $('presets').dataset.key = '';
-      $('presets').replaceChildren();
     }
-    for (const preset of $('presets').children) preset.disabled = amount.disabled;
-    $('topup').hidden = !user || !room?.isActive || balance >= room.minBet;
+    for (const preset of presets.children) preset.disabled = amount.disabled || balance < room.minBet;
+    const target = autoHundredths(auto.value);
+    for (const preset of autoPresets.children) {
+      preset.disabled = auto.disabled;
+      const selected = String(target === autoHundredths(preset.dataset.auto));
+      if (preset.getAttribute('aria-pressed') !== selected) preset.setAttribute('aria-pressed', selected);
+    }
 
     if (bet) {
       const live = bet.status === 'pending' && phase === 'flying';
@@ -155,8 +151,7 @@
     } else if (outcome?.status === 'won') {
       setText(note, (outcome.automatic ? 'Автостоп сработал' : 'Монеты забраны') + ' при ' + factor(outcome.multiplier) + ' · ' + coins(outcome.payout));
     } else if (outcome?.status === 'lost') setText(note, 'Последняя ставка сгорела.');
-    else if (user && room) setText(note, 'Баланс · ' + coins(balance));
-    else setText(note, 'Наблюдать за общим раундом можно без входа.');
+    else setText(note, '');
   }
 
   function acceptState(state, sentAt) {
@@ -235,13 +230,13 @@
     }
     if (!pending) {
       const raw = auto.value.trim();
-      const target = Math.round(Number(raw.replace(',', '.')) * 100);
-      if (autoToggle.checked && (!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(raw) || target < 101 || target >= room.rules.maxMultiplier)) {
+      const target = autoHundredths(raw);
+      if (raw && (!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(raw) || target < 101 || target >= room.rules.maxMultiplier)) {
         showError(`Укажите автостоп от 1,01× до ${factor(room.rules.maxMultiplier - 1)}.`);
         auto.focus();
         return;
       }
-      pending = { amount: stake, roundId: room.round.id, requestId: SD.uuid(), ...(autoToggle.checked ? { autoMultiplier: target } : {}) };
+      pending = { amount: stake, roundId: room.round.id, requestId: SD.uuid(), ...(raw ? { autoMultiplier: target } : {}) };
     }
     void action('bet', pending);
   });
@@ -250,15 +245,16 @@
       void action('cashout', { roundId: room.round.id });
     }
   });
-  $('presets').addEventListener('click', event => {
-    const button = event.target.closest('button[data-value]');
-    if (button) amount.value = button.dataset.value;
+  presets.addEventListener('click', event => {
+    const button = event.target.closest('button[data-stake]');
+    if (button) amount.value = stakeControls.adjust(amount.valueAsNumber, button.dataset.stake, Number(amount.min), Number(amount.max));
   });
-  autoToggle.addEventListener('change', () => {
+  autoPresets.addEventListener('click', event => {
+    const button = event.target.closest('button[data-auto]');
+    if (!button) return;
+    auto.value = button.getAttribute('aria-pressed') === 'true' ? '' : button.dataset.auto;
     renderControls();
-    if (autoToggle.checked) auto.focus();
   });
-  $('topup').addEventListener('click', () => SD.openTopUp());
 
   const shipPixels = [
     '......vvv......', '.....vwwwv.....', '.....vwwwv.....', '....vwwwwwv....',
@@ -328,6 +324,21 @@
     drawShip(x, y + 3, r * 1.21, Math.PI / 7, false);
   }
 
+  function showExplosion(round, x, y) {
+    if (!motion.matches && animatedCrash !== round.id && round.nextAt - serverTime() > 900) {
+      animatedCrash = round.id;
+      explosionEndsAt = performance.now() + 600;
+      // Explosion Animation, den_yes (CC0): https://opengameart.org/content/explosion-animation-1
+      explosion.src = 'assets/rocket-explosion.gif?round=' + round.id;
+    }
+    const playing = !motion.matches && animatedCrash === round.id && performance.now() < explosionEndsAt;
+    explosion.hidden = !playing;
+    if (!playing) return false;
+    explosion.style.left = x + 'px';
+    explosion.style.top = y + 'px';
+    return explosion.complete && explosion.naturalWidth > 0;
+  }
+
   function drawFlight(w, h, elapsed, factorValue, crashed) {
     const left = 34, right = w - 35, base = h - 28, top = h * .30;
     const horizon = Math.max(6800, elapsed * 1.16);
@@ -356,7 +367,7 @@
     ctx.stroke();
     ctx.shadowBlur = 0;
     if (!crashed) drawShip(x(elapsed), y(elapsed), Math.min(50, h / 6), Math.PI / 3, true);
-    else {
+    else if (!showExplosion(room.round, x(elapsed), y(elapsed))) {
       ctx.fillStyle = glow;
       for (let i = 0; i < 8; i++) {
         const angle = i * Math.PI / 4;
@@ -371,9 +382,9 @@
     const { round, rules } = room ?? {};
     const multiplier = multiplierAt(now);
     stage.dataset.phase = phase;
+    if (phase !== 'crashed') explosion.hidden = true;
     const labels = { waiting: 'Подключение', betting: 'Приём ставок', flying: 'В полёте', crashed: 'Краш' };
     setText($('phase'), labels[phase]);
-    setText($('round'), round ? 'Раунд #' + round.id : 'Раунд —');
     setText($('caption'), phase === 'betting' ? 'Заправляем ракету' : phase === 'crashed' ? 'Краш на множителе' : phase === 'flying' ? 'Текущий множитель' : 'Подключаемся к залу');
     const left = round ? Math.max(0, round.launchAt - now) : 0;
     setText($('multiplier'), phase === 'betting' ? Math.ceil(left / 1000) + ' с' : phase === 'waiting' ? '—' : factor(multiplier));
