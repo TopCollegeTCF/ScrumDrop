@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { z } from 'zod';
+import { REDIS_KEYS, redisIncrWithTtl } from './redis.ts';
 
 z.config(z.locales.ru());
 
@@ -28,23 +29,40 @@ export function parse<T extends z.ZodType>(schema: T, data: unknown): z.output<T
 
 export const requestIdSchema = z.uuid({ error: 'requestId должен быть UUID' });
 
-/** Простое ограничение частоты запросов в памяти процесса (по IP). */
-export function rateLimit({ windowMs, max }: { windowMs: number; max: number }): RequestHandler {
+/**
+ * Ограничение частоты запросов по IP. Счётчики живут в Redis — лимит общий для
+ * всех процессов сервера. Если Redis недоступен, используется локальный fallback.
+ */
+export function rateLimit({ windowMs, max, name }: { windowMs: number; max: number; name: string }): RequestHandler {
   const hits = new Map<string, { count: number; resetAt: number }>();
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const now = Date.now();
     if (hits.size > 10_000) {
       for (const [key, entry] of hits) if (entry.resetAt <= now) hits.delete(key);
     }
+
     const key = req.ip ?? 'unknown';
-    let entry = hits.get(key);
-    if (!entry || entry.resetAt <= now) {
-      entry = { count: 0, resetAt: now + windowMs };
-      hits.set(key, entry);
+    const bucket = Math.floor(now / windowMs);
+    const redisCount = await redisIncrWithTtl(`${REDIS_KEYS.rateLimit}:${name}:${bucket}:${key}`, windowMs);
+
+    let count: number;
+    let resetAt: number;
+    if (redisCount === null) {
+      let entry = hits.get(key);
+      if (!entry || entry.resetAt <= now) {
+        entry = { count: 0, resetAt: now + windowMs };
+        hits.set(key, entry);
+      }
+      entry.count += 1;
+      count = entry.count;
+      resetAt = entry.resetAt;
+    } else {
+      count = redisCount;
+      resetAt = (bucket + 1) * windowMs;
     }
-    entry.count += 1;
-    if (entry.count > max) {
-      res.setHeader('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
+
+    if (count > max) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((resetAt - now) / 1000))));
       throw new HttpError(429, 'too_many_requests', 'Слишком много попыток. Попробуйте через несколько минут.');
     }
     next();

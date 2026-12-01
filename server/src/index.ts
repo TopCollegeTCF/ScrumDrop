@@ -2,6 +2,8 @@ import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { pool } from './db.ts';
 import { runMigrations } from './migrate.ts';
+import { closeRedis } from './redis.ts';
+import { invalidateCasesCache } from './routes/cases.ts';
 
 function explainDbError(error: unknown) {
   const code = (error as { code?: string } | null)?.code;
@@ -25,6 +27,9 @@ try {
   process.exit(1);
 }
 
+// Сиды изменились — старый кэш каталога больше не актуален.
+await invalidateCasesCache();
+
 const server = createApp().listen(config.port, config.host, () => {
   console.log(`ScrumDrop запущен: http://localhost:${config.port}`);
   if (config.demoTopUp) console.log('Демо-пополнение монет включено (DEMO_TOP_UP=true).');
@@ -35,8 +40,9 @@ function shutdown() {
   if (stopping) return;
   stopping = true;
   console.log('Останавливаю сервер…');
-  server.close(() => {
-    pool.end().finally(() => process.exit(0));
+  server.close(async () => {
+    await closeRedis();
+    await pool.end().finally(() => process.exit(0));
   });
   setTimeout(() => process.exit(0), 5000).unref();
 }

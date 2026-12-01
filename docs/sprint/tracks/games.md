@@ -1,6 +1,6 @@
 # Игры и кейсы
 
-**HoMaX** · ветка `feature/games` · файлы `Features/Games`.
+**HoMaX** · ветка `feature/games` · файлы `server/src/routes/cases.ts`, `frontend/cases.js`.
 
 | Этап | Задача | Что показать на проверке |
 |---|---|---|

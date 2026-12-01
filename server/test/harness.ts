@@ -48,6 +48,8 @@ export function useTestServer() {
 
   after(async () => {
     await new Promise((resolve) => server?.close(resolve));
+    // Динамический импорт: конфиг должен увидеть тестовые переменные окружения.
+    await (await import('../src/redis.ts')).closeRedis();
     await pool?.end();
     const admin = new pg.Client({ connectionString: withDb(baseUrl, 'postgres') });
     await admin.connect();

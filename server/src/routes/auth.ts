@@ -9,7 +9,7 @@ import { getUserProfile } from '../users.ts';
 
 export const authRouter = Router();
 
-const authLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: config.authRateLimit });
+const authLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: config.authRateLimit, name: 'auth' });
 
 const usernameSchema = z
   .string({ error: 'Укажите логин' })

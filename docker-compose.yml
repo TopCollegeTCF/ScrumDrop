@@ -26,5 +26,21 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: scrumdrop-redis
+    restart: unless-stopped
+    # Кэш каталога и счётчики rate limit: данные восстанавливаются из PostgreSQL,
+    # поэтому сохранять дампы на диск не нужно.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      # Если 6379 уже занят, замените на "6380:6379" и поправьте REDIS_URL.
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   scrumdrop_pgdata:

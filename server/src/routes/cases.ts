@@ -1,9 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../config.ts';
 import { pool, withTransaction } from '../db.ts';
 import type { Queryable } from '../db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
+import { REDIS_KEYS, redisDel, redisGet, redisSet } from '../redis.ts';
 import { auth } from '../session.ts';
 
 export const casesRouter = Router();
@@ -59,6 +61,32 @@ function toPublicCase(row: CaseRow) {
       chance: Math.round((item.weight / total) * 10_000) / 10_000,
     })),
   };
+}
+
+type PublicCase = ReturnType<typeof toPublicCase>;
+
+/**
+ * Публичный каталог читается часто, меняется редко — держим его в Redis с TTL.
+ * При недоступности Redis или битом кэшеидем напрямую в PostgreSQL.
+ */
+async function loadPublicCases(): Promise<PublicCase[]> {
+  const cached = await redisGet(REDIS_KEYS.cases);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached) as PublicCase[];
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // Повреждённый кэш просто перезаписываем свежими данными.
+    }
+  }
+  const cases = (await loadCases(pool)).map(toPublicCase);
+  await redisSet(REDIS_KEYS.cases, JSON.stringify(cases), config.cacheTtlSeconds);
+  return cases;
+}
+
+/** Вызываем после миграций/сидов: каталог не должен остаться устаревшим. */
+export async function invalidateCasesCache(): Promise<void> {
+  await redisDel(REDIS_KEYS.cases);
 }
 
 /** Случайный предмет с учётом весов; crypto.randomInt — криптостойкий ГСЧ. */
@@ -126,14 +154,17 @@ async function currentBalance(db: Queryable, userId: number): Promise<number> {
   return rows[0]?.balance ?? 0;
 }
 
-/** GET /api/cases — каталог: цена, картинка, предметы, редкость и шанс. */
+/** GET /api/cases — каталог: цена, картинка, предметы, редкость и шанс (кэш Redis). */
 casesRouter.get('/', async (_req, res) => {
-  res.json({ cases: (await loadCases(pool)).map(toPublicCase) });
+  res.json({ cases: await loadPublicCases() });
 });
 
-/** GET /api/cases/:code — один кейс. */
+/** GET /api/cases/:code — один кейс из того же кэша. */
 casesRouter.get('/:code', async (req, res) => {
-  res.json({ case: toPublicCase(await findCase(req.params.code)) });
+  const parsed = codeSchema.safeParse(req.params.code);
+  const box = parsed.success ? (await loadPublicCases()).find((item) => item.code === parsed.data) : undefined;
+  if (!box) throw new HttpError(404, 'case_not_found', 'Такого кейса нет');
+  res.json({ case: box });
 });
 
 /**

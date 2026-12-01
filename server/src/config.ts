@@ -46,6 +46,10 @@ export const config = {
   databaseUrl: str('DATABASE_URL', 'postgresql://scrumdrop:scrumdrop@localhost:5432/scrumdrop'),
   migrateOnStart: bool('DB_MIGRATE_ON_START', true),
 
+  // Redis необязателен: без него сервер работает с локальным rate limit и без кэша.
+  redisUrl: str('REDIS_URL', 'redis://localhost:6379'),
+  cacheTtlSeconds: int('CACHE_TTL_SECONDS', 60, 1, 86_400),
+
   sessionCookie: 'sd_session',
   sessionTtlDays: int('SESSION_TTL_DAYS', 30, 1, 365),
   cookieSecure: bool('COOKIE_SECURE', isProduction),

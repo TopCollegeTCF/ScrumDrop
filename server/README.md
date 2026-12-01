@@ -1,7 +1,8 @@
 # Сервер ScrumDrop
 
-Node.js + Express + PostgreSQL. Сервер отдаёт фронтенд из [`frontend/`](../frontend) и API по адресу `/api`.
+Node.js + Express + PostgreSQL + Redis. Сервер отдаёт фронтенд из [`frontend/`](../frontend) и API по адресу `/api`.
 Баланс, коллекция, история, имя, аватарка и покерный стол игрока хранятся в базе, а не в браузере.
+Redis используется только для ускорения: общий для всех процессов rate limit и кэш каталога кейсов. Источник истины — PostgreSQL.
 
 ## Запуск
 
@@ -18,13 +19,13 @@ npm install
 docker compose up -d
 ```
 
-Это команда из корня проекта, если установлен Docker. Без Docker можно запустить локальный PostgreSQL 16 в отдельном терминале:
+Это команда из корня проекта: поднимает PostgreSQL и Redis. Без Docker можно запустить локальный PostgreSQL 16 в отдельном терминале:
 
 ```powershell
 npm run db:local
 ```
 
-`db:local` хранит данные в `server/.pgdata` и останавливается по Ctrl+C.
+`db:local` хранит данные в `server/.pgdata` и останавливается по Ctrl+C. Redis в этом режиме можно не запускать: сервер продолжит работать, но лимиты запросов будут локальными для процесса, а каталог будет читаться из PostgreSQL. Адрес Redis задаётся переменной `REDIS_URL` (по умолчанию `redis://localhost:6379`), время жизни кэша каталога — `CACHE_TTL_SECONDS` (по умолчанию 60 секунд).
 
 **2. Сервер:**
 
@@ -56,6 +57,7 @@ server/src/
   app.ts            Express: заголовки безопасности, /api, статика frontend/
   config.ts         настройки из окружения и server/.env
   db.ts             пул PostgreSQL и withTransaction
+  redis.ts          необязательный Redis: кэш каталога и счётчики rate limit
   migrate.ts        применение db/migrations/*.sql и db/seed.sql
   session.ts        сессии в cookie (в БД — только SHA-256 токена)
   users.ts          профиль игрока
@@ -124,6 +126,8 @@ server/src/
 | GET | `/api/cases/:code` | — | `{ case }` |
 | POST 🔒 | `/api/cases/:code/open` | `{ requestId }` — UUID на одну попытку | `201 { opening, balance, repeated: false }` |
 
+Каталог (`GET /api/cases` и `GET /api/cases/:code`) кэшируется в Redis на `CACHE_TTL_SECONDS` секунд; после миграций и при старте сервера кэш сбрасывается. Открытие кейса всегда читает актуальные цену и состав из PostgreSQL и не зависит от кэша.
+
 `opening`: `{ id, requestId, price, openedAt, case: { code, name, image }, item: { code, name, rarity }, inventoryItemId }`.
 
 Повтор того же `requestId` возвращает `200` с прежним `opening` и `repeated: true`, монеты повторно не списываются. Клиент генерирует новый `requestId` для каждого нового открытия и переиспользует его только при повторе после сбоя сети. Ошибки: `404 case_not_found`, `402 insufficient_funds`, `409 request_id_reused` (тот же `requestId` для другого кейса).
@@ -179,6 +183,6 @@ server/src/
 
 - Пароли — bcrypt; сессионный токен хранится в БД только как SHA-256.
 - Cookie `HttpOnly`, `SameSite=Lax`, `Secure` при `NODE_ENV=production`.
-- POST/PATCH с чужого `Origin` отклоняются (`403`), на вход и регистрацию стоит ограничение частоты.
+- POST/PATCH с чужого `Origin` отклоняются (`403`), на вход и регистрацию стоит ограничение частоты. Счётчики хранятся в Redis, поэтому лимит общий для всех инстансов сервера; без Redis работает локальный fallback.
 - Случайный предмет выбирает сервер (`crypto.randomInt`), клиент на результат не влияет. Колоду покера тасует сервер тем же генератором, а колода и карты ботов в ответы не попадают.
 - Заголовки CSP, `X-Frame-Options`, `nosniff`.
