@@ -4,6 +4,7 @@ import { config } from './config.ts';
 import { pool } from './db.ts';
 import { HttpError, errorHandler, notFoundApi } from './http.ts';
 import { authRouter } from './routes/auth.ts';
+import { rocketRouter, slotsRouter } from './routes/casino.ts';
 import { casesRouter } from './routes/cases.ts';
 import { inventoryRouter } from './routes/inventory.ts';
 import { pokerRouter } from './routes/poker.ts';
@@ -77,6 +78,8 @@ export function createApp() {
   api.use('/cases', casesRouter);
   api.use('/wallet', walletRouter);
   api.use('/poker', pokerRouter);
+  api.use('/slots', slotsRouter);
+  api.use('/rocket', rocketRouter);
   api.use(inventoryRouter);
   api.use(profileRouter);
   api.use(notFoundApi);

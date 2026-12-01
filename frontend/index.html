@@ -1,12 +1,14 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=api-3"><link rel="stylesheet" href="poker.css?v=poker-7"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=api-3"><link rel="stylesheet" href="poker.css?v=poker-7"><link rel="stylesheet" href="casino.css?v=2"><link rel="stylesheet" href="rocket.css?v=2"></head>
 <body>
 <header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
 <a href="#catalog"><span aria-hidden="true">▣</span> Кейсы</a>
 <a href="#games"><span aria-hidden="true">✦</span> Мини-игры</a>
 <a href="#upgrade"><span aria-hidden="true">↑</span> Апгрейдер</a>
-<a href="#poker"><span aria-hidden="true">♠</span> Покер</a></nav><span class="wallet" id="wallet" hidden><i aria-hidden="true">◈</i> <b id="balance">0</b> <span id="balance-unit">монет</span></span><a class="profile-link" id="profile-link" href="#login">Войти</a></div></header>
+<a href="#poker"><span aria-hidden="true">♠</span> Покер</a>
+<a href="#slots"><span aria-hidden="true">♛</span> Слоты</a>
+<a href="#rocket"><span aria-hidden="true">➤</span> Ракета</a></nav><span class="wallet" id="wallet" hidden><i aria-hidden="true">◈</i> <b id="balance">0</b> <span id="balance-unit">монет</span></span><a class="profile-link" id="profile-link" href="#login">Войти</a></div></header>
 <p class="notice" id="notice" role="alert" hidden></p>
 <main>
 <section class="hero"><canvas id="aurora" aria-hidden="true"></canvas><div class="wrap intro"><h1>Коллекция<br><em class="matrix">кейсов</em></h1><a class="cta" href="#catalog">Выбрать кейс</a></div></section>
@@ -30,6 +32,75 @@
 <div id="poker-app"></div>
 <p class="sr-only" id="poker-status" role="status" aria-live="polite"></p>
 <div class="pk-toast" id="poker-toast" role="alert"></div></section>
+<section class="wrap activity casino casino-slots" id="slots" hidden aria-labelledby="slots-title">
+  <div class="casino-title"><h1 class="matrix" id="slots-title" tabindex="-1">Слоты</h1><p>Три барабана, пять линий и бонусные вращения.</p></div>
+  <div class="casino-layout">
+    <article class="casino-stage slots-stage" aria-label="Игровые барабаны">
+      <div class="casino-stage-header"><span>Игровое поле</span><span class="casino-tag" id="slots-mode">5 линий</span></div>
+      <div class="slot-frame"><div class="slot-grid" id="slots-grid" aria-label="Символы на барабанах"></div></div>
+      <div class="casino-result" data-result role="status">Выберите ставку, чтобы запустить барабаны.</div>
+    </article>
+    <aside class="casino-panel casino-controls" aria-label="Ставка в слотах">
+      <h2>Вращение</h2>
+      <div class="casino-balance"><span>Ваш баланс</span><strong data-balance>—</strong></div>
+      <form class="casino-form">
+        <label for="slots-amount">Ставка</label>
+        <div class="casino-input"><input id="slots-amount" name="amount" type="number" min="1" step="1" value="10" inputmode="numeric" required><span>монет</span></div>
+        <div class="casino-presets" data-presets aria-label="Быстрый выбор ставки"></div>
+        <button class="casino-button" type="submit" disabled>Крутить барабаны</button>
+      </form>
+      <button class="casino-secondary" type="button" data-topup hidden>Пополнить баланс</button>
+      <p class="casino-error" data-error role="alert" hidden></p>
+      <button class="casino-secondary" type="button" data-reload hidden>Обновить игру</button>
+    </aside>
+    <article class="casino-panel casino-history" aria-labelledby="slots-history-title">
+      <h2 id="slots-history-title">Последние вращения</h2>
+      <p class="casino-empty" data-empty>Здесь появятся сыгранные раунды.</p><ul data-history></ul>
+    </article>
+    <article class="casino-panel casino-rules" aria-labelledby="slots-rules-title">
+      <h2 id="slots-rules-title">Таблица выплат</h2>
+      <p>Три совпадения на горизонтали или диагонали. Wild заменяет любой призовой символ.</p>
+      <ul id="slots-paytable"></ul>
+      <p id="slots-bonus-rule"></p>
+    </article>
+  </div>
+</section>
+<section class="wrap activity casino rocket-room" id="rocket" hidden aria-labelledby="rocket-title">
+  <div class="rocket-heading"><h1 class="matrix" id="rocket-title" tabindex="-1">Ракета</h1><p>Поставьте монеты до взлёта и заберите их до краша.</p></div>
+  <div class="rocket-history" aria-labelledby="rocket-history-title">
+    <h2 id="rocket-history-title">История крашей</h2><ol id="rocket-history"></ol><p id="rocket-history-empty">Первый результат появится после полёта.</p>
+  </div>
+  <div class="rocket-layout">
+    <aside class="rocket-roster" aria-labelledby="rocket-roster-title">
+      <div class="rocket-roster-head"><h2 id="rocket-roster-title">Ставки игроков</h2><span id="rocket-player-count" aria-label="Количество участников">0</span></div>
+      <p class="rocket-total"><span>Всего поставлено</span><strong id="rocket-total">0 монет</strong></p>
+      <div class="rocket-columns" aria-hidden="true"><span>Игрок</span><span>Ставка</span><span>Выход</span></div>
+      <ol id="rocket-players"></ol><p id="rocket-players-empty">Пока никто не поставил.</p>
+    </aside>
+    <article class="rocket-stage" id="rocket-stage" data-phase="waiting" aria-label="Общий раунд">
+      <div class="rocket-stage-head"><span id="rocket-round">Раунд —</span><span id="rocket-phase" role="status">Подключение</span></div>
+      <div class="rocket-field">
+        <canvas id="rocket-chart" aria-hidden="true"></canvas>
+        <div class="rocket-readout"><span id="rocket-caption">Подключаемся к залу</span><strong id="rocket-multiplier" class="matrix">—</strong><span id="rocket-next"></span></div>
+      </div>
+      <div class="rocket-desk">
+        <form id="rocket-bet-form" novalidate>
+          <div class="rocket-amount-field"><label for="rocket-amount">Ставка</label><div class="casino-input"><input id="rocket-amount" name="amount" type="number" min="10" step="1" value="10" inputmode="numeric" required><span>монет</span></div></div>
+          <div class="rocket-auto-field"><label class="rocket-toggle"><input id="rocket-auto-toggle" type="checkbox"><span>Автостоп</span></label><div class="casino-input"><span aria-hidden="true">×</span><input id="rocket-auto" name="auto" aria-label="Множитель автостопа" type="text" inputmode="decimal" maxlength="5" value="2,00" disabled></div></div>
+          <button class="casino-button" type="submit" id="rocket-bet-button" disabled>Поставить</button>
+          <div class="casino-presets" id="rocket-presets" aria-label="Быстрый выбор ставки"></div>
+        </form>
+        <div class="rocket-cash" id="rocket-cash" hidden>
+          <p><span id="rocket-bet-label">Ваша ставка</span><strong id="rocket-payout">—</strong><small id="rocket-auto-label" hidden></small></p>
+          <button class="casino-button" type="button" id="rocket-cashout" disabled>Забрать монеты</button>
+        </div>
+        <div class="rocket-feedback"><p id="rocket-note" role="status"></p><button class="casino-secondary" type="button" id="rocket-topup" hidden>Пополнить баланс</button></div>
+        <p class="casino-error" id="rocket-error" role="alert" hidden></p>
+      </div>
+    </article>
+  </div>
+  <details class="rocket-rules"><summary>Правила игры</summary><p>Перед каждым полётом открывается приём ставок. Во время полёта множитель растёт. Заберите монеты вручную до краша или заранее включите автостоп и задайте множитель. Если краш случится раньше или на том же множителе, ставка сгорит.</p></details>
+</section>
 <section class="wrap activity auth" id="auth" hidden aria-labelledby="auth-title">
 <h1 tabindex="-1" id="auth-title"><span class="matrix">Вход</span></h1>
 <article class="account-card activity-card">
@@ -84,5 +155,7 @@
 </div>
 <p id="top-up-status" role="status"></p>
 </dialog>
-<script src="cases.js?v=api-3"></script>
-<script src="poker.js?v=poker-7"></script></body></html>
+<script src="cases.js?v=api-5"></script>
+<script src="poker.js?v=poker-7"></script>
+<script src="casino.js?v=2"></script>
+<script src="rocket.js?v=2"></script></body></html>

@@ -1,4 +1,5 @@
 import { createApp } from './app.ts';
+import { startRocketClock } from './casino/rocket-room.ts';
 import { config } from './config.ts';
 import { pool } from './db.ts';
 import { runMigrations } from './migrate.ts';
@@ -29,11 +30,13 @@ const server = createApp().listen(config.port, config.host, () => {
   console.log(`ScrumDrop запущен: http://localhost:${config.port}`);
   if (config.demoTopUp) console.log('Демо-пополнение монет включено (DEMO_TOP_UP=true).');
 });
+const stopRocketClock = startRocketClock();
 
 let stopping = false;
 function shutdown() {
   if (stopping) return;
   stopping = true;
+  stopRocketClock();
   console.log('Останавливаю сервер…');
   server.close(() => {
     pool.end().finally(() => process.exit(0));

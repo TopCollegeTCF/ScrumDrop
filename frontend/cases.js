@@ -440,11 +440,14 @@ get('upgrade-form').onsubmit = async event => {
 // ---------------------------------------------------------------------------
 function showPage() {
   const routes = { '#account': 'overview', '#collection': 'inventory', '#account/inventory': 'inventory', '#account/history': 'history', '#account/settings': 'settings' };
+  const casinoRoutes = ['#slots', '#rocket'];
   let hash = location.hash;
   let reason = '';
-  if ((routes[hash] || hash === '#poker') && !state.user) {
+  if ((routes[hash] || hash === '#poker' || hash === '#slots') && !state.user) {
     afterAuth = { hash };
-    reason = hash === '#poker' ? 'Войдите, чтобы играть в покер: бай-ин списывается с баланса аккаунта.' : 'Войдите, чтобы открыть личный кабинет.';
+    if (hash === '#poker') reason = 'Войдите, чтобы играть в покер: бай-ин списывается с баланса аккаунта.';
+    else if (hash === '#slots') reason = 'Войдите, чтобы играть на виртуальные монеты с баланса аккаунта.';
+    else reason = 'Войдите, чтобы открыть личный кабинет.';
     hash = '#login';
     history.replaceState(null, '', hash);
   } else if ((hash === '#login' || hash === '#register') && state.user) {
@@ -455,12 +458,15 @@ function showPage() {
   const tab = routes[hash];
   const inAccount = Boolean(tab);
   const authPage = hash === '#login' || hash === '#register';
-  const activity = ['#games', '#upgrade', '#poker'].find(h => h === hash);
+  const activity = ['#games', '#upgrade', '#poker', ...casinoRoutes].find(h => h === hash);
   document.querySelector('.hero').hidden = inAccount || authPage || Boolean(activity);
   get('catalog').hidden = inAccount || authPage || Boolean(activity);
   get('games').hidden = activity !== '#games';
   get('upgrade').hidden = activity !== '#upgrade';
   get('poker').hidden = activity !== '#poker';
+  for (const route of casinoRoutes) get(route.slice(1)).hidden = route !== activity;
+  window.ScrumDropCasino?.route(activity);
+  window.ScrumDropRocket?.route(activity);
   get('auth').hidden = !authPage;
   get('account').hidden = !inAccount;
   for (const link of document.querySelectorAll('.main-nav a')) {
@@ -576,6 +582,10 @@ window.ScrumDrop = Object.freeze({
   coins,
   coinWord,
   openTopUp,
+  openLogin(hash) {
+    afterAuth = { hash };
+    location.hash = '#login';
+  },
   get user() { return state.user; },
   /** Баланс пришёл из другого раздела (например, после бай-ина в покере). */
   setBalance(balance) {

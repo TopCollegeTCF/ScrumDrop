@@ -10,7 +10,7 @@
 //
 // Деньги — те же монеты, что на балансе ScrumDrop: 1 фишка за столом = 1 монета.
 
-import { pool, withTransaction } from '../db.ts';
+import { moveBetCoins, pool, withTransaction } from '../db.ts';
 import type { Queryable } from '../db.ts';
 import { HttpError } from '../http.ts';
 import {
@@ -146,7 +146,7 @@ export async function sit(
       ],
     );
     const betId = bet.rows[0]!.id;
-    await moveMoney(db, userId, betId, 'bet', -input.buyIn);
+    await moveBetCoins(db, userId, betId, 'bet', -input.buyIn);
 
     const state = newSession(player.name, input.buyIn, input.bots);
     const inserted = await db.query<{ id: number }>(
@@ -273,7 +273,7 @@ async function closeSession(
   reason: SessionClosed['reason'],
 ): Promise<SessionClosed> {
   const { closed, betResult } = closeSummary(row.state, reason);
-  if (closed.cashOut > 0) await moveMoney(db, userId, row.bet_id, 'win', closed.cashOut);
+  if (closed.cashOut > 0) await moveBetCoins(db, userId, row.bet_id, 'win', closed.cashOut);
   // won — со стола вернулись фишки (даже если меньше бай-ина), lost — всё проиграно.
   await db.query(
     `UPDATE bets SET payout = $2, status = $3, settled_at = now(), result_data = $4::jsonb WHERE id = $1`,
@@ -286,27 +286,6 @@ async function closeSession(
     [row.id, JSON.stringify(row.state)],
   );
   return closed;
-}
-
-/**
- * Меняет баланс и пишет запись в журнал одним запросом, как и остальной ScrumDrop:
- * users.balance — кеш, transactions — источник истины. Баланс не уходит в минус.
- */
-async function moveMoney(db: Queryable, userId: number, betId: number, type: 'bet' | 'win', amount: number) {
-  const { rows } = await db.query<{ balance_after: number }>(
-    `WITH updated AS (
-       UPDATE users SET balance = balance + $3::bigint
-        WHERE id = $1 AND balance + $3::bigint >= 0
-        RETURNING balance
-     )
-     INSERT INTO transactions (user_id, bet_id, type, amount, balance_after)
-     SELECT $1::bigint, $2::bigint, $4::text, $3::bigint, balance FROM updated
-     RETURNING balance_after`,
-    [userId, betId, amount, type],
-  );
-  const row = rows[0];
-  if (!row) throw new HttpError(402, 'insufficient_funds', 'Недостаточно монет на балансе');
-  return row.balance_after;
 }
 
 // ---------------------------------------------------------------------------
