@@ -7,12 +7,14 @@ const API = document.querySelector('meta[name="scrumdrop-api"]')?.content || '/a
 const rarityLabels = { common: 'обычный', rare: 'редкий', epic: 'эпический', legendary: 'легендарный' };
 const avatarCodes = ['prism', 'orbit', 'leaf', 'moon', 'eclipse'];
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const numberFormat = new Intl.NumberFormat('ru-RU');
 
 const state = { user: null, cases: [], inventory: [], summary: [], history: [] };
 let selected = null;      // кейс, открытый в диалоге
 let pendingOpen = null;   // { code, requestId } — тот же requestId при повторе после сбоя сети
 let pendingTopUp = null;  // { amount, requestId }
 let afterAuth = null;     // куда вернуться после входа: { hash, caseCode }
+let gameHistoryRequest = 0;
 
 // ---------------------------------------------------------------------------
 // API
@@ -143,7 +145,7 @@ function render() {
   const user = state.user;
   get('wallet').hidden = !user;
   const link = get('profile-link');
-  link.textContent = user ? 'Кабинет' : 'Войти';
+  get('profile-link-label').textContent = user ? 'Кабинет' : 'Войти';
   link.href = user ? '#account' : '#login';
   link.setAttribute('aria-label', user ? 'Личный кабинет' : 'Войти в аккаунт');
   updateBuyButton();
@@ -172,6 +174,57 @@ function render() {
 
   showList('bag', state.summary.map(row => row.name + (row.upgradeLevel ? ' +' + row.upgradeLevel : '') + ' × ' + row.count), 'Здесь появится первый предмет.');
   showList('log', state.history.map(row => dateFormat.format(new Date(row.openedAt)) + ' · ' + row.case.name + ' · ' + row.item.name + ' · −' + row.price), 'Кейсы ещё не открывались.');
+}
+
+async function loadGameHistory() {
+  const userId = state.user?.id;
+  if (!userId) return;
+  const request = ++gameHistoryRequest;
+  const current = () => request === gameHistoryRequest && userId === state.user?.id;
+  const status = get('game-history-status');
+  const table = get('game-history-table');
+  table.hidden = true;
+  status.hidden = false;
+  status.textContent = 'Загружаем ставки…';
+  try {
+    const { games } = await api('/me/game-history');
+    if (!current()) return;
+    get('game-history-rows').replaceChildren(...games.map(gameHistoryRow));
+    table.hidden = !games.length;
+    status.hidden = Boolean(games.length);
+    status.textContent = games.length ? '' : 'Здесь появятся ваши ставки и выигрыши.';
+  } catch (error) {
+    if (current()) status.textContent = error.message;
+  }
+}
+
+function gameHistoryRow(game) {
+  const row = document.createElement('tr');
+  const gameCell = row.insertCell();
+  const identity = document.createElement('div');
+  identity.className = 'game-history-name';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.classList.add('game-history-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#icon-' + (['slots', 'rocket', 'poker'].includes(game.code) ? game.code : 'games'));
+  svg.append(use);
+  const label = document.createElement('div');
+  const name = document.createElement('strong');
+  name.textContent = game.name;
+  const date = document.createElement('time');
+  date.dateTime = game.createdAt;
+  date.textContent = dateFormat.format(new Date(game.createdAt));
+  label.append(name, date);
+  identity.append(svg, label);
+  gameCell.append(identity);
+  row.insertCell().textContent = numberFormat.format(game.amount);
+  const payout = row.insertCell();
+  payout.dataset.result = game.status;
+  if (game.status === 'pending') payout.textContent = 'В игре';
+  else if (game.status === 'void') payout.textContent = `${numberFormat.format(game.payout)} · возврат`;
+  else payout.textContent = numberFormat.format(game.payout);
+  return row;
 }
 
 function renderCatalog() {
@@ -439,7 +492,7 @@ get('upgrade-form').onsubmit = async event => {
 // Навигация по разделам
 // ---------------------------------------------------------------------------
 function showPage() {
-  const routes = { '#account': 'overview', '#collection': 'inventory', '#account/inventory': 'inventory', '#account/history': 'history', '#account/settings': 'settings' };
+  const routes = { '#account': 'overview', '#collection': 'inventory', '#account/inventory': 'inventory', '#account/history': 'history', '#account/games': 'game-history', '#account/settings': 'settings' };
   const casinoRoutes = ['#slots', '#rocket'];
   let hash = location.hash;
   let reason = '';
@@ -459,8 +512,10 @@ function showPage() {
   const inAccount = Boolean(tab);
   const authPage = hash === '#login' || hash === '#register';
   const activity = ['#games', '#upgrade', '#poker', ...casinoRoutes].find(h => h === hash);
-  document.querySelector('.hero').hidden = inAccount || authPage || Boolean(activity);
-  get('catalog').hidden = inAccount || authPage || Boolean(activity);
+  const catalogPage = hash === '#catalog';
+  const homePage = !catalogPage && !inAccount && !authPage && !activity;
+  get('home').hidden = !homePage;
+  get('catalog').hidden = !catalogPage;
   get('games').hidden = activity !== '#games';
   get('upgrade').hidden = activity !== '#upgrade';
   get('poker').hidden = activity !== '#poker';
@@ -470,12 +525,14 @@ function showPage() {
   get('auth').hidden = !authPage;
   get('account').hidden = !inAccount;
   if (!inAccount && topUpDialog.open) topUpDialog.close();
+  if (homePage) get('home-link').setAttribute('aria-current', 'page');
+  else get('home-link').removeAttribute('aria-current');
   for (const link of document.querySelectorAll('.main-nav a')) {
-    if (!inAccount && !authPage && link.hash === (activity || '#catalog')) link.setAttribute('aria-current', 'page');
+    if (link.hash === (activity || (catalogPage ? '#catalog' : ''))) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   if (activity !== '#games') resetReaction();
-  document.title = inAccount ? 'ScrumDrop — Личный кабинет' : 'ScrumDrop — Коллекция кейсов';
+  document.title = inAccount ? 'ScrumDrop — Личный кабинет' : catalogPage ? 'ScrumDrop — Каталог кейсов' : 'ScrumDrop — Главная';
 
   if (authPage) {
     const register = hash === '#register';
@@ -504,13 +561,21 @@ function showPage() {
     get('overview').hidden = tab !== 'overview';
     get('inventory-panel').hidden = !['overview', 'inventory'].includes(tab);
     get('history-panel').hidden = !['overview', 'history'].includes(tab);
+    get('game-history-panel').hidden = tab !== 'game-history';
     get('settings-panel').hidden = tab !== 'settings';
+    document.querySelector('.spotlight').hidden = tab === 'game-history';
+    if (tab === 'game-history') {
+      document.title = 'ScrumDrop — История игр';
+      void loadGameHistory();
+    }
     const heading = document.querySelector('.profile-main section:not([hidden]) :is(h1,h2)');
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
-  } else if (hash === '#catalog') {
-    get('catalog').scrollIntoView();
+  } else {
+    const heading = catalogPage ? get('catalog').querySelector('h1') : get('home-title');
+    heading.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 }
 

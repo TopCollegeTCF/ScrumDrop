@@ -52,7 +52,8 @@ dialog{width:min(390px,90vw);padding:24px;border-radius:22px;text-align:center;b
 
 .main-nav { display:flex; gap:8px }
 .main-nav a,.top-up { display:inline-flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; padding:8px 13px; border:1px solid #352945; border-radius:11px; background:#131019; color:#e6dcef; font-weight:600 }
-.main-nav .nav-icon { display:block; flex:none; width:19px; height:19px; color:#b986ff; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round }
+.nav-icon,.home-icon,.wallet-icon,.profile-icon,.game-history-icon { display:block; flex:none; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round }
+.main-nav .nav-icon { width:19px; height:19px; color:#b986ff }
 .main-nav .nav-icon-upgrade { stroke-width:1.9 }
 .main-nav a:hover .nav-icon,.main-nav a[aria-current] .nav-icon { color:#d5b3ff }
 .main-nav a:hover,.main-nav a[aria-current],.top-up:hover { background:#241735; border-color:#925dc9; color:white }
@@ -125,4 +126,48 @@ button:disabled { opacity:.6; cursor:progress }
 @media (max-width: 400px) {
   .bar .main-nav a { gap:3px; padding-inline:3px; font-size:.74rem }
   .main-nav .nav-icon { width:15px; height:15px }
+}
+
+.site-icons { position:absolute; pointer-events:none }
+.bar .wallet,.bar .profile-link { display:inline-flex; align-items:center; gap:7px; white-space:nowrap }
+.wallet-icon,.profile-icon { width:18px; height:18px }
+.wallet-icon { color:#a1ea61 }
+.profile-icon { color:#c49bff }
+#home-title:focus,.catalog-title:focus { outline:none }
+#home .intro { padding-block:clamp(35px,8vh,85px) }
+#home h1 { margin-bottom:clamp(24px,5vh,48px) }
+.home-menu { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px; max-width:790px }
+.home-menu a { display:flex; align-items:center; gap:13px; min-height:clamp(68px,9vw,86px); padding:12px clamp(11px,2.1vw,22px); border:1px solid #6d4b8c; border-radius:15px; background:linear-gradient(145deg,#2c1a41ec,#100b1aea); color:#f1e7fa; font-weight:750; font-size:clamp(1rem,2vw,1.3rem); transition:background .18s,border-color .18s }
+.home-menu a::after { content:''; margin-left:auto; flex:none; width:8px; height:8px; border:solid #c4a0f0; border-width:2px 2px 0 0; transform:rotate(45deg) }
+.home-menu a:hover,.home-menu a:focus-visible { background:linear-gradient(145deg,#43245eed,#211430ed); border-color:#c49bff }
+.home-icon { width:clamp(24px,3vw,31px); height:clamp(24px,3vw,31px); color:#d5b3ff }
+#catalog { min-height:72vh; padding-top:clamp(24px,5vw,62px) }
+.catalog-title { margin:0 0 24px; font-size:clamp(2.5rem,5vw,4.6rem); line-height:1.02; letter-spacing:-.06em }
+.visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0 }
+.game-history h2 { font-size:clamp(1.42rem,2.4vw,2.2rem) }
+.game-history table { width:100%; table-layout:fixed; border-spacing:0 5px; font-variant-numeric:tabular-nums }
+.game-history th { color:#c9b9d8; font-size:.8rem; font-weight:650; text-align:right; padding:0 10px 5px }
+.game-history th:first-child { width:48%; text-align:left }
+.game-history td { background:#100c19; border-block:1px solid #342541; padding:9px 10px; text-align:right }
+.game-history td:first-child { text-align:left; border-left:1px solid #342541; border-radius:9px 0 0 9px }
+.game-history td:last-child { border-right:1px solid #342541; border-radius:0 9px 9px 0; font-weight:700; color:#c0b3cc }
+.game-history td[data-result="won"] { color:#b8f58a }
+.game-history td[data-result="pending"],.game-history td[data-result="void"] { color:#d0adf3; font-size:.85rem }
+.game-history-name { display:flex; align-items:center; gap:9px; min-width:0 }
+.game-history-name strong,.game-history-name time { display:block }
+.game-history-name strong { font-size:.92rem; overflow-wrap:anywhere }
+.game-history-name time { color:#a89bb1; font-size:.75rem }
+.game-history-icon { width:30px; height:30px; padding:4px; border:1px solid #51386a; border-radius:8px; background:#241632; color:#d2a9fa }
+@media (min-width:651px) {
+  .dashboard:has(#game-history-panel:not([hidden])) { grid-template-columns:minmax(170px,.95fr) minmax(0,4.3fr) }
+}
+@media (max-width:630px) {
+  .home-menu { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .home-menu a { gap:8px; min-height:58px }
+}
+@media (max-width:380px) {
+  .home-menu a::after { display:none }
+  .game-history th,.game-history td { padding-inline:6px }
+  .game-history-name { gap:5px }
+  .game-history-icon { width:23px; height:23px; padding:3px }
 }

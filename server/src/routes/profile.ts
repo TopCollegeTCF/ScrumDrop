@@ -29,6 +29,37 @@ profileRouter.get('/me', async (_req, res) => {
   res.json({ user: await getUserProfile(pool, auth(res).userId) });
 });
 
+/** История ставок и покерных раздач текущего игрока. */
+profileRouter.get('/me/game-history', async (_req, res) => {
+  const { userId } = auth(res);
+  const { rows } = await pool.query<{
+    code: string;
+    name: string;
+    amount: number;
+    payout: number;
+    status: 'pending' | 'won' | 'lost' | 'void';
+    created_at: Date;
+  }>(
+    `WITH recent_bets AS (
+       SELECT b.id, g.code, g.name, b.amount, b.payout, b.status, b.created_at
+         FROM bets b JOIN games g ON g.id = b.game_id
+        WHERE b.user_id = $1 AND g.code <> 'poker'
+        ORDER BY b.created_at DESC, b.id DESC LIMIT 50
+     ), recent_hands AS (
+       SELECT h.id, 'poker' AS code, 'Покер' AS name, h.invested AS amount, h.won AS payout,
+              CASE WHEN h.won > 0 THEN 'won' ELSE 'lost' END AS status, h.created_at
+         FROM poker_hands h WHERE h.user_id = $1
+        ORDER BY h.created_at DESC, h.id DESC LIMIT 50
+     )
+     SELECT * FROM (SELECT * FROM recent_bets UNION ALL SELECT * FROM recent_hands) AS history
+     ORDER BY created_at DESC, code, id DESC LIMIT 50`,
+    [userId],
+  );
+  res.json({ games: rows.map(({ code, name, amount, payout, status, created_at }) => ({
+    code, name, amount, payout, status, createdAt: created_at.toISOString(),
+  })) });
+});
+
 /** PATCH /api/me — имя игрока и аватарка (код кейса из каталога). */
 profileRouter.patch('/me', async (req, res) => {
   const { userId } = auth(res);

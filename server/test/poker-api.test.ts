@@ -183,6 +183,13 @@ describe('покер', () => {
     assert.equal(historyRes.status, 200);
     assert.equal(historyRes.data.hands.length, handsPlayed);
     const lastHand = historyRes.data.hands[0];
+    const tableHistory = await player.get('/me/game-history');
+    assert.equal(tableHistory.status, 200);
+    assert.equal(tableHistory.data.games.length, handsPlayed);
+    assert.deepEqual(tableHistory.data.games[0], {
+      code: 'poker', name: 'Покер', amount: lastHand.invested, payout: lastHand.won,
+      status: lastHand.won > 0 ? 'won' : 'lost', createdAt: lastHand.createdAt,
+    });
     assert.equal(lastHand.holeCards.length, 2);
     assert.ok(lastHand.summary.length > 0);
     const { rows: count } = await pool.query(`SELECT count(*)::int AS n FROM poker_hands WHERE user_id = $1`, [user.id]);

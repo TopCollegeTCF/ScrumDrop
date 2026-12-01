@@ -1,61 +1,72 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=nav-icons"><link rel="stylesheet" href="casino.css?v=3"><link rel="stylesheet" href="poker.css?v=poker-8"><link rel="stylesheet" href="rocket.css?v=5"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=home"><link rel="stylesheet" href="casino.css?v=4"><link rel="stylesheet" href="poker.css?v=poker-8"><link rel="stylesheet" href="rocket.css?v=5"></head>
 <body>
-<header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
-  <a href="#catalog">
-    <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+<svg class="site-icons" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="icon-catalog" viewBox="0 0 20 20">
       <rect x="2.5" y="6.25" width="15" height="10" rx="2"/>
       <path d="M7 6.25V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.25M2.5 10.75h15m-9-.35v2h3v-2"/>
-    </svg>
-    Кейсы
-  </a>
-  <a href="#games">
-    <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    </symbol>
+    <symbol id="icon-games" viewBox="0 0 20 20">
       <path d="M6.5 6.25h7c1.7 0 2.95 1.3 3.35 2.9l.95 3.75c.45 1.7-1.42 2.8-2.57 1.6l-1.8-1.83H6.57l-1.8 1.83c-1.15 1.2-3.02.1-2.57-1.6l.95-3.75c.4-1.6 1.65-2.9 3.35-2.9Z"/>
       <path d="M6.55 8.6v3m-1.5-1.5h3"/>
       <circle cx="12.85" cy="10.8" r=".75" fill="currentColor" stroke="none"/>
       <circle cx="14.65" cy="9.25" r=".75" fill="currentColor" stroke="none"/>
-    </svg>
-    Мини-игры
-  </a>
-  <a href="#upgrade">
-    <svg class="nav-icon nav-icon-upgrade" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    </symbol>
+    <symbol id="icon-upgrade" viewBox="0 0 20 20">
       <path d="m4.5 9.5 5.5-5 5.5 5"/>
       <path d="m4.5 15.1 5.5-5 5.5 5" opacity=".68"/>
-    </svg>
-    Апгрейдер
-  </a>
-  <a href="#poker">
-    <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    </symbol>
+    <symbol id="icon-poker" viewBox="0 0 20 20">
       <path d="m12.25 4.65 2.95.35a1.5 1.5 0 0 1 1.31 1.67l-1.02 8.62a1.5 1.5 0 0 1-1.67 1.31l-2.7-.32"/>
       <rect x="4.25" y="3.35" width="8.5" height="12.75" rx="1.5"/>
       <path d="M8.5 6.85c.67.9 2.45 1.94 2.45 3.12 0 1.12-1.23 1.5-1.94.86.04.45.24.74.52 1.03H7.47c.28-.29.48-.58.52-1.03-.71.64-1.94.26-1.94-.86 0-1.18 1.78-2.22 2.45-3.12Z" fill="currentColor" stroke="none"/>
-    </svg>
-    Покер
-  </a>
-  <a href="#slots">
-    <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    </symbol>
+    <symbol id="icon-slots" viewBox="0 0 20 20">
       <rect x="2.25" y="5.1" width="13.5" height="9.8" rx="1.7"/>
       <path d="M15.75 11.5h1.2a1.1 1.1 0 0 0 1.1-1.1V8.6M6.7 5.1v9.8m4.6-9.8v9.8"/>
       <circle cx="18.05" cy="7.55" r=".95" fill="currentColor" stroke="none"/>
       <path d="M4.25 10h.5m4 0h.5m4 0h.5"/>
-    </svg>
-    Слоты
-  </a>
-  <a href="#rocket">
-    <svg class="nav-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    </symbol>
+    <symbol id="icon-rocket" viewBox="0 0 20 20">
       <path d="M7 11c0-3.6 3.65-7.82 9.45-7.6.18 5.76-4.01 9.45-7.6 9.45L7 11Zm.3-2.55-3.05.7-1.15 2.37 4-.44m4.45 1.11-.7 3.05-2.37 1.15.44-4"/>
       <circle cx="12.35" cy="7.5" r="1.08" fill="currentColor" stroke="none"/>
       <path d="m5.85 14.15-1.9 1.9m1.9-3.15-2.8 1.2m4.05.05-1.2 2.8"/>
-    </svg>
-    Ракета
-  </a>
-</nav><span class="wallet" id="wallet" hidden><i aria-hidden="true">◈</i> <b id="balance">0</b> <span id="balance-unit">монет</span></span><a class="profile-link" id="profile-link" href="#login">Войти</a></div></header>
+    </symbol>
+    <symbol id="icon-coin" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="7.25"/>
+      <path d="m10 5.7 3.5 4.3-3.5 4.3L6.5 10z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-profile" viewBox="0 0 20 20">
+      <circle cx="10" cy="6.5" r="3"/>
+      <path d="M4.4 16.3v-.8a3.7 3.7 0 0 1 3.7-3.7h3.8a3.7 3.7 0 0 1 3.7 3.7v.8"/>
+    </symbol>
+</svg>
+<header><div class="bar"><a class="brand" id="home-link" href="#" aria-label="ScrumDrop — главная">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
+  <a href="#catalog"><svg class="nav-icon" aria-hidden="true"><use href="#icon-catalog"/></svg> Кейсы</a>
+  <a href="#games"><svg class="nav-icon" aria-hidden="true"><use href="#icon-games"/></svg> Мини-игры</a>
+  <a href="#upgrade"><svg class="nav-icon nav-icon-upgrade" aria-hidden="true"><use href="#icon-upgrade"/></svg> Апгрейдер</a>
+  <a href="#poker"><svg class="nav-icon" aria-hidden="true"><use href="#icon-poker"/></svg> Покер</a>
+  <a href="#slots"><svg class="nav-icon" aria-hidden="true"><use href="#icon-slots"/></svg> Слоты</a>
+  <a href="#rocket"><svg class="nav-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Ракета</a>
+</nav><span class="wallet" id="wallet" hidden><svg class="wallet-icon" aria-hidden="true"><use href="#icon-coin"/></svg><span><b id="balance">0</b> <span id="balance-unit">монет</span></span></span><a class="profile-link" id="profile-link" href="#login"><svg class="profile-icon" aria-hidden="true"><use href="#icon-profile"/></svg><span id="profile-link-label">Войти</span></a></div></header>
 <p class="notice" id="notice" role="alert" hidden></p>
 <main>
-<section class="hero"><canvas id="aurora" aria-hidden="true"></canvas><div class="wrap intro"><h1>Коллекция<br><em class="matrix">кейсов</em></h1><a class="cta" href="#catalog">Выбрать кейс</a></div></section>
-<section class="wrap shelf" id="catalog"><h2>Каталог кейсов</h2><div id="cases"><p class="muted">Загружаем каталог…</p></div></section>
+<section class="hero" id="home" aria-labelledby="home-title">
+  <canvas id="aurora" aria-hidden="true"></canvas>
+  <div class="wrap intro">
+    <h1 id="home-title" tabindex="-1">Scrum <em class="matrix">Drop</em></h1>
+    <nav class="home-menu" aria-label="Выбор игры">
+      <a href="#rocket"><svg class="home-icon" aria-hidden="true"><use href="#icon-rocket"/></svg> Ракета</a>
+      <a href="#slots"><svg class="home-icon" aria-hidden="true"><use href="#icon-slots"/></svg> Слоты</a>
+      <a href="#poker"><svg class="home-icon" aria-hidden="true"><use href="#icon-poker"/></svg> Покер</a>
+      <a href="#catalog"><svg class="home-icon" aria-hidden="true"><use href="#icon-catalog"/></svg> Кейсы</a>
+      <a href="#games"><svg class="home-icon" aria-hidden="true"><use href="#icon-games"/></svg> Мини-игры</a>
+      <a href="#upgrade"><svg class="home-icon" aria-hidden="true"><use href="#icon-upgrade"/></svg> Апгрейдер</a>
+    </nav>
+  </div>
+</section>
+<section class="wrap shelf" id="catalog" hidden><h1 class="catalog-title" tabindex="-1">Каталог <span class="matrix">кейсов</span></h1><div id="cases"><p class="muted">Загружаем каталог…</p></div></section>
 <section class="wrap activity" id="games" hidden>
 <h1 tabindex="-1">Мини-<span class="matrix">игры</span></h1>
 <article class="account-card activity-card"><h2>Тест реакции</h2>
@@ -79,10 +90,22 @@
   <div class="game-heading"><h1 class="matrix" id="slots-title" tabindex="-1">Слоты</h1><p>Три барабана, пять линий и бонусные вращения.</p></div>
   <div class="casino-layout">
     <article class="game-scene slots-stage" aria-label="Игровые барабаны">
-      <div class="game-stage-head"><span class="game-status" id="slots-mode">5 линий</span></div>
-      <div class="slot-frame"><div class="slot-grid" id="slots-grid" aria-label="Символы на барабанах"></div></div>
+      <div class="game-stage-head slots-stage-head">
+        <button class="slots-sound" id="slots-sound" type="button" aria-pressed="true" aria-label="Звук выигрыша">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3l4-3v10l-4-3H3z"/><path class="slots-sound-waves" d="M13 8a3 3 0 0 1 0 4m2-6a6 6 0 0 1 0 8"/><path class="slots-sound-mute" d="m13 8 4 4m0-4-4 4"/></svg>
+          Звук
+        </button>
+        <span class="game-status" id="slots-mode">5 линий</span>
+      </div>
+      <div class="slot-frame" id="slots-frame">
+        <div class="slot-board">
+          <div class="slot-grid" id="slots-grid" aria-label="Символы на барабанах"></div>
+          <svg id="slots-lines" class="slots-lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </div>
+      </div>
       <div class="game-dock">
         <div class="casino-result" data-result role="status">Выберите ставку, чтобы запустить барабаны.</div>
+        <ul class="slots-winning-lines" id="slots-winning-lines" aria-label="Выигрышные линии" hidden></ul>
         <form class="slots-form">
           <div class="game-widget">
             <label for="slots-amount">Ставка</label>
@@ -189,12 +212,21 @@
 <aside class="profile-rail">
 <div class="account-card portrait"><img id="avatar" src="cases/5.jpg" alt=""><div><small>Профиль игрока</small><h2 id="player"></h2></div></div>
 <nav class="account-card profile-nav" aria-label="Разделы личного кабинета">
-<a href="#account">Обзор</a><a href="#account/inventory">Моя коллекция</a><a href="#account/history">История</a><a href="#account/settings">Настройки</a></nav></aside>
+<a href="#account">Обзор</a><a href="#account/inventory">Моя коллекция</a><a href="#account/history">История кейсов</a><a href="#account/games">История игр</a><a href="#account/settings">Настройки</a></nav></aside>
 <div class="profile-main">
 <section class="account-card" id="overview"><h1 id="account-title" tabindex="-1">Личный <span class="matrix">кабинет</span></h1>
 <dl class="metrics"><div><dt>Баланс</dt><dd><span id="coins"></span> <small id="coins-unit">монет</small></dd><button id="top-up" class="top-up" type="button">Пополнить</button></div><div><dt>Открыто кейсов</dt><dd id="opened"></dd></div><div><dt>Видов предметов</dt><dd id="unique"></dd></div></dl></section>
 <section class="account-card" id="inventory-panel"><h2>Моя коллекция</h2><div id="bag"></div></section>
 <section class="account-card" id="history-panel"><h2>История открытий</h2><div id="log"></div></section>
+<section class="account-card game-history" id="game-history-panel" hidden>
+  <h2>История игр</h2>
+  <p id="game-history-status" role="status">Загружаем ставки…</p>
+  <table id="game-history-table" hidden>
+    <caption class="visually-hidden">Последние ставки. Суммы в виртуальных монетах.</caption>
+    <thead><tr><th scope="col">Игра</th><th scope="col">Ставка</th><th scope="col">Выигрыш</th></tr></thead>
+    <tbody id="game-history-rows"></tbody>
+  </table>
+</section>
 <section class="account-card" id="settings-panel" hidden><h2>Настройки профиля</h2><form id="name-form"><label for="nickname">Имя игрока</label><div><input id="nickname" name="nickname" maxlength="24" required autocomplete="nickname"><button class="cta cta-green">Сохранить</button></div><span role="status" id="saved"></span></form><p>Имя, аватарка и коллекция хранятся в вашем аккаунте.</p><fieldset class="avatars"><legend>Аватарка</legend><div id="avatar-options"></div></fieldset>
 <div class="session-box"><p>Вы вошли как <b id="account-login"></b> · <span id="account-email"></span></p><button type="button" class="top-up" id="logout">Выйти из аккаунта</button></div></section></div>
 <aside class="account-card spotlight"><h2 id="feature-title">Кейс из каталога</h2><img id="feature-img" src="cases/0.jpg" alt=""><h3 id="feature-name">Орбита</h3><p id="feature-reward"></p><a class="cta cta-green" href="#catalog">Перейти к кейсам</a></aside></section>
@@ -212,8 +244,8 @@
 </div>
 <p id="top-up-status" role="status"></p>
 </dialog>
-<script src="cases.js?v=api-6"></script>
+<script src="cases.js?v=api-7"></script>
 <script src="stake.js?v=1"></script>
 <script src="poker.js?v=poker-9"></script>
-<script src="casino.js?v=4"></script>
-<script src="rocket.js?v=5"></script></body></html>
+<script src="casino.js?v=5"></script>
+<script src="rocket.js?v=6"></script></body></html>

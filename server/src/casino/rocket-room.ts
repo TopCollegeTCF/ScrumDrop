@@ -32,6 +32,8 @@ function phaseAt(round: Round, now: number) {
   return now < round.launch_at.getTime() ? 'betting' : 'flying';
 }
 
+const nextRoundAt = (closedAt: Date) => closedAt.getTime() + rocketRules.explosionMs;
+
 async function creditFlight(db: Queryable, bet: FlightBet, multiplier: number, automatic: boolean) {
   bet.result_data = { cashoutMultiplier: multiplier, automatic };
   await settleBet(db, bet, Math.floor(bet.amount * multiplier / 100));
@@ -39,7 +41,7 @@ async function creditFlight(db: Queryable, bet: FlightBet, multiplier: number, a
 
 async function advanceRoom(db: Queryable, now: number) {
   const { rows: [latest] } = await db.query<Round>('SELECT * FROM rocket_rounds ORDER BY id DESC LIMIT 1');
-  if (!latest || (latest.closed_at && now >= latest.crash_at.getTime() + rocketRules.cooldownMs)) {
+  if (!latest || (latest.closed_at && now >= nextRoundAt(latest.closed_at))) {
     const launchAt = now + rocketRules.betWindowMs;
     const crashMultiplier = rollCrashMultiplier();
     const crashAt = launchAt + timeToMultiplier(crashMultiplier);
@@ -64,8 +66,10 @@ async function advanceRoom(db: Queryable, now: number) {
 
   if (crashed) {
     await db.query("UPDATE bets SET status = 'lost', settled_at = clock_timestamp() WHERE rocket_round_id = $1 AND status = 'pending'", [latest.id]);
-    await db.query('UPDATE rocket_rounds SET closed_at = clock_timestamp() WHERE id = $1', [latest.id]);
-    latest.closed_at = new Date(now);
+    const { rows: [closed] } = await db.query<{ closed_at: Date }>(
+      'UPDATE rocket_rounds SET closed_at = clock_timestamp() WHERE id = $1 RETURNING closed_at', [latest.id],
+    );
+    latest.closed_at = closed!.closed_at;
   }
   return latest;
 }
@@ -125,7 +129,7 @@ export function getRocket(userId?: number) {
       ...limits(game), balance, serverNow: now, rules: rocketRules, history,
       round: {
         id: round.id, phase, launchAt: round.launch_at.getTime(),
-        ...(phase === 'crashed' ? { crashMultiplier: round.crash_multiplier, nextAt: round.crash_at.getTime() + rocketRules.cooldownMs } : {}),
+        ...(round.closed_at ? { crashMultiplier: round.crash_multiplier, nextAt: nextRoundAt(round.closed_at) } : {}),
       },
       players: roster.map((bet) => ({ ...betView(bet), name: bet.name, mine: bet.user_id === userId })),
       playerCount: roster[0]?.total ?? 0, totalStaked: roster[0]?.total_staked ?? 0,

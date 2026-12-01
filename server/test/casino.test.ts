@@ -23,6 +23,7 @@ describe('слоты и ракета', () => {
   it('требует вход, проверяет лимиты и рассчитывает один спин при повторной отправке', async () => {
     const guest = new Player();
     assert.equal((await guest.get('/slots')).status, 401);
+    assert.equal((await guest.get('/me/game-history')).status, 401);
     assert.equal((await guest.post('/rocket/bet', {})).status, 401);
     const { player } = await registered('slots');
     const pre = await player.get('/slots');
@@ -38,6 +39,14 @@ describe('слоты и ракета', () => {
     assert.equal(result.spins.length, result.bonus ? 4 : 1);
     assert.equal(result.spins.reduce((sum: number, spin: { payout: number }) => sum + spin.payout, 0), first.round.payout);
     assert.equal((await player.get('/slots')).data.history.length, 1);
+    const history = (await player.get('/me/game-history')).data.games;
+    assert.equal(history.length, 1);
+    assert.deepEqual(history[0], {
+      code: 'slots', name: 'Слоты', amount: 10, payout: first.round.payout,
+      status: first.round.status, createdAt: first.round.createdAt,
+    });
+    const { player: other } = await registered('history');
+    assert.deepEqual((await other.get('/me/game-history')).data.games, []);
     const rocketRound = (await player.get('/rocket')).data.round.id;
     assert.equal((await player.post('/rocket/bet', { ...body, roundId: rocketRound })).status, 409);
     assert.equal(await ledgerMismatches(), 0);
@@ -48,6 +57,8 @@ describe('слоты и ракета', () => {
       crash_at = clock_timestamp() - interval '60 seconds' WHERE id = (SELECT max(id) FROM rocket_rounds)`);
     const watcher = new Player();
     await watcher.get('/rocket');
+    await pool.query(`UPDATE rocket_rounds SET closed_at = clock_timestamp() - interval '1 second'
+      WHERE id = (SELECT max(id) FROM rocket_rounds) AND closed_at IS NOT NULL`);
     const current = (await watcher.get('/rocket')).data.round;
     assert.equal(current.phase, 'betting');
     return current.id as number;
@@ -111,15 +122,21 @@ describe('слоты и ракета', () => {
       stop();
     }
     const state = (await player.get('/rocket')).data;
+    assert.equal(state.round.phase, 'crashed');
+    assert.equal(state.rules.explosionMs, 600);
+    assert.ok(state.round.nextAt - state.serverNow <= state.rules.explosionMs);
     assert.equal(state.history[0].id, roundId);
     assert.equal(state.history[0].multiplier, 200);
     assert.equal(state.myBet.automatic, true);
     assert.equal(state.balance, 108);
+    const rocketHistory = (await player.get('/me/game-history')).data.games;
+    assert.equal(rocketHistory[0].code, 'rocket');
+    assert.equal(rocketHistory[0].amount, 20);
+    assert.equal(rocketHistory[0].payout, 28);
     const result = await other.post('/rocket/cashout', { roundId });
     assert.equal(result.data.bet.status, 'lost');
     assert.equal(result.data.balance, 80);
-    await pool.query(`UPDATE rocket_rounds SET launch_at = clock_timestamp() - interval '6 seconds',
-      crash_at = clock_timestamp() - interval '4 seconds' WHERE id = $1`, [roundId]);
+    await pool.query("UPDATE rocket_rounds SET closed_at = clock_timestamp() - interval '1 second' WHERE id = $1", [roundId]);
     const next = (await new Player().get('/rocket')).data;
     assert.ok(next.round.id > roundId);
     assert.equal(next.round.phase, 'betting');

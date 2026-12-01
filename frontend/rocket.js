@@ -36,7 +36,6 @@
   let historyKey = '';
   let rosterKey = '';
   let animatedCrash = null;
-  let explosionEndsAt = 0;
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const node = (tag, value) => Object.assign(document.createElement(tag), { textContent: value });
   const autoHundredths = value => Math.round(Number(value.trim().replace(',', '.')) * 100);
@@ -183,7 +182,13 @@
       $('error').dataset.connection = 'true';
       showError(error.message);
     } finally {
-      if (visible && token === generation && read === reading) poll = setTimeout(sync, room?.round.phase === 'flying' ? 290 : 480);
+      if (visible && token === generation && read === reading) {
+        const round = room?.round;
+        const nearLaunch = round?.phase === 'betting' && round.launchAt - serverTime() < 650;
+        const delay = round?.phase === 'crashed' ? Math.max(15, Math.min(120, round.nextAt - serverTime())) :
+          round?.phase === 'flying' || nearLaunch ? 130 : 440;
+        poll = setTimeout(sync, delay);
+      }
     }
   }
 
@@ -325,18 +330,15 @@
   }
 
   function showExplosion(round, x, y) {
-    if (!motion.matches && animatedCrash !== round.id && round.nextAt - serverTime() > 900) {
+    explosion.hidden = motion.matches || serverTime() >= round.nextAt;
+    if (explosion.hidden) return;
+    if (animatedCrash !== round.id) {
       animatedCrash = round.id;
-      explosionEndsAt = performance.now() + 600;
       // Explosion Animation, den_yes (CC0): https://opengameart.org/content/explosion-animation-1
       explosion.src = 'assets/rocket-explosion.gif?round=' + round.id;
     }
-    const playing = !motion.matches && animatedCrash === round.id && performance.now() < explosionEndsAt;
-    explosion.hidden = !playing;
-    if (!playing) return false;
     explosion.style.left = x + 'px';
     explosion.style.top = y + 'px';
-    return explosion.complete && explosion.naturalWidth > 0;
   }
 
   function drawFlight(w, h, elapsed, factorValue, crashed) {
@@ -359,21 +361,15 @@
     ctx.beginPath();
     ctx.moveTo(left, base);
     for (let i = 1; i <= 40; i++) ctx.lineTo(x(elapsed * i / 40), y(elapsed * i / 40));
-    const glow = crashed ? '#ee7dad' : '#bd8bff';
+    const glow = '#bd8bff';
     ctx.strokeStyle = glow;
     ctx.lineWidth = 3;
     ctx.shadowColor = glow;
     ctx.shadowBlur = 14;
     ctx.stroke();
     ctx.shadowBlur = 0;
-    if (!crashed) drawShip(x(elapsed), y(elapsed), Math.min(50, h / 6), Math.PI / 3, true);
-    else if (!showExplosion(room.round, x(elapsed), y(elapsed))) {
-      ctx.fillStyle = glow;
-      for (let i = 0; i < 8; i++) {
-        const angle = i * Math.PI / 4;
-        ctx.fillRect(x(elapsed) + Math.cos(angle) * 11 - 2, y(elapsed) + Math.sin(angle) * 11 - 2, 4, 4);
-      }
-    }
+    if (crashed) showExplosion(room.round, x(elapsed), y(elapsed));
+    else drawShip(x(elapsed), y(elapsed), Math.min(50, h / 6), Math.PI / 3, true);
   }
 
   function paint(time) {
@@ -388,7 +384,7 @@
     setText($('caption'), phase === 'betting' ? 'Заправляем ракету' : phase === 'crashed' ? 'Краш на множителе' : phase === 'flying' ? 'Текущий множитель' : 'Подключаемся к залу');
     const left = round ? Math.max(0, round.launchAt - now) : 0;
     setText($('multiplier'), phase === 'betting' ? Math.ceil(left / 1000) + ' с' : phase === 'waiting' ? '—' : factor(multiplier));
-    setText($('next'), phase === 'betting' ? 'До взлёта' : phase === 'crashed' ? 'Следующий раунд через ' + Math.max(1, Math.ceil((round.nextAt - now) / 1000)) + ' с' : '');
+    setText($('next'), phase === 'betting' ? 'До взлёта' : '');
     renderControls(now);
 
     if (!ctx || !canvas.clientWidth || !canvas.clientHeight) return;

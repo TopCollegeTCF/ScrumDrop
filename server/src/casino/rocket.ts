@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 
-export const rocketRules = { betWindowMs: 9000, cooldownMs: 3200, curveMs: 5400, maxMultiplier: 2000 } as const;
+export const rocketRules = { betWindowMs: 9000, explosionMs: 600, curveMs: 5400, maxMultiplier: 2000 } as const;
 
 export function rollCrashMultiplier() {
   const scale = 1_000_000;
