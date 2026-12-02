@@ -5,6 +5,29 @@
     amber: { mark: '◆', name: 'Янтарь', hp: 3, points: 20 },
     crystal: { mark: '✦', name: 'Кристалл', hp: 4, points: 35 }
   };
+  const palettes = {
+    ash: ['#765039','#b58155'], shale: ['#545260','#8f8999'],
+    amber: ['#645451','#ffc451'], crystal: ['#42465e','#66f2e5']
+  };
+  function sprite(kind) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    for (let x=0; x<32; x++) {
+      const dx = x-16;
+      const roof = 2+Math.floor(Math.abs(dx)/2);
+      const seam = 18-Math.floor(Math.abs(dx)/2);
+      for (let y=roof; y<seam+13; y++) {
+        const grain = Math.abs(Math.sin((x>>1)*31+(y>>1)*47)*981) % 1;
+        ctx.fillStyle = palettes[kind][grain>.76 ? 1 : 0];
+        ctx.fillRect(x,y,1,1);
+        ctx.fillStyle = y<seam ? '#ffffff28' : dx>0 ? '#00000048' : '#00000013';
+        ctx.fillRect(x,y,1,1);
+      }
+    }
+    return canvas.toDataURL();
+  }
+  const sprites = Object.fromEntries(Object.keys(tiles).map(kind => [kind,sprite(kind)]));
   const tools = [
     { name: 'Кирка', power: 3 },
     { name: 'Тяжёлая кирка', power: 5 },
@@ -49,7 +72,16 @@
         cell.className = 'mine-block';
         cell.dataset.kind = block.hp ? block.kind : 'empty';
         cell.title = block.hp ? tiles[block.kind].name : 'Расчищено';
-        cell.innerHTML = block.hp ? '<strong>' + tiles[block.kind].mark + '</strong>' + block.hp : '·';
+        if (block.hp) {
+          const image = document.createElement('img');
+          image.src = sprites[block.kind];
+          image.alt = tiles[block.kind].name;
+          cell.append(image);
+          cell.dataset.damaged = block.hp < tiles[block.kind].hp;
+          const label = document.createElement('small');
+          label.textContent = block.hp+' HP · +'+tiles[block.kind].points;
+          cell.append(label);
+        } else cell.textContent = '·';
         column.append(cell);
       }
       const chest = document.createElement('span');
@@ -81,7 +113,24 @@
     }
   }
 
-  function dig(index) {
+  let striking = false;
+  async function dig(index) {
+    if (striking || !turns) return;
+    striking = true;
+    const target = columns[index].querySelector('.mine-block:not([data-kind="empty"])');
+    const effect = document.createElement('span');
+    effect.className = tool.blast ? 'mine-charge' : 'mine-pick';
+    effect.setAttribute('aria-hidden','true');
+    target.append(effect);
+    const drop = target.getBoundingClientRect().top - board.getBoundingClientRect().top + 45;
+    const animation = effect.animate([
+      {transform:'translateY(-'+drop+'px) rotate(-35deg)',opacity:0},
+      {opacity:1,offset:.2},
+      {transform:'translateY(0) rotate(15deg)',opacity:1}
+    ], {duration:matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420,easing:'ease-in',fill:'forwards'});
+    await animation.finished;
+    effect.remove();
+    striking = false;
     const previousScore = score;
     const hadBonus = bonusUsed;
     turns--;
@@ -109,7 +158,7 @@
   }
 
   start.onclick = () => {
-    mine = columns.map(() => ['ash', 'shale', pick(['shale', 'amber']), pick(['amber', 'crystal']), 'crystal'].map(kind => ({ kind, hp: tiles[kind].hp })));
+    mine = columns.map(() => ['ash', 'shale', pick(['shale', 'amber']), pick(['shale','amber','amber','crystal']), pick(['amber','amber','crystal'])].map(kind => ({ kind, hp: tiles[kind].hp })));
     turns = 7;
     score = 0;
     bonusUsed = false;

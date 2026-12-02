@@ -20,3 +20,10 @@
 .mine-chest { color:#d3a6ff; font-size:.82rem }
 .mine-chest.open { color:#bfed8b }
 #mine-status { min-height:3em; margin-bottom:0 }
+.mine-block { position:relative; justify-items:center; min-height:60px }
+.mine-block img { display:block; width:42px; height:42px; image-rendering:pixelated }
+.mine-block small { font:600 clamp(9px,2.4vw,12px)/1.2 monospace; white-space:nowrap }
+.mine-block[data-damaged="true"]::after { content:""; position:absolute; top:10px; left:50%; width:12px; height:20px; background:#14101a; clip-path:polygon(0 0,48% 32%,22% 52%,90% 100%,45% 55%,71% 30%) }
+.mine-pick,.mine-charge { position:absolute; z-index:3; left:calc(50% - 18px); top:-4px; width:36px; height:36px; pointer-events:none }
+.mine-pick { background:linear-gradient(45deg,#79513c 35%,#d1a26b 48%,#694328 51%,#55468b 52%,#85f6e8 65%,#c4fff3 79%,#5ca4b9 80%);clip-path:polygon(15% 0,52% 0,52% 8%,68% 8%,68% 17%,78% 17%,78% 28%,89% 28%,89% 43%,98% 43%,98% 70%,86% 70%,86% 53%,75% 53%,75% 42%,62% 42%,62% 51%,51% 51%,51% 62%,40% 62%,40% 73%,29% 73%,29% 85%,18% 85%,18% 97%,1% 97%,1% 80%,12% 80%,12% 69%,23% 69%,23% 58%,34% 58%,34% 47%,45% 47%,45% 35%,55% 35%,55% 24%,42% 24%,42% 16%,15% 16%) }
+.mine-charge { background:linear-gradient(#dd5347 35%,#f0d7b6 35% 64%,#a63333 64%);width:25px;height:25px }
