@@ -52,21 +52,51 @@
     el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё';el('mine-aim').disabled=false;
     updateHud();
   }
+  const contacts = [[-.54,-.05],[.51,-.14],[0,-.31],[0,.54],[0,.2]];
+  function rebound(b, rx, ry, nx, ny, restitution) {
+    // Скорость точки контакта с учётом вращения вокруг центра масс.
+    const vx=b.vx-b.spin*ry, vy=b.vy+b.spin*rx;
+    const speed=vx*nx+vy*ny;
+    if(speed>=0)return;
+    const lever=rx*ny-ry*nx, inertia=.17;
+    const impulse=-(1+restitution)*speed/(1+lever*lever/inertia);
+    const tangent=rx*nx+ry*ny;
+    const slip=(-vx*ny+vy*nx)/(1+tangent*tangent/inertia);
+    const friction=Math.max(-impulse*.36,Math.min(impulse*.36,-slip));
+    b.vx+=impulse*nx-friction*ny;
+    b.vy+=impulse*ny+friction*nx;
+    b.spin+=(lever*impulse+tangent*friction)/inertia;
+  }
   function physics(dt) {
     const b=body;
-    b.vy=Math.min(13,b.vy+17*dt); b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.spin*dt;b.cool-=dt;
-    if(b.x<.55 || b.x>7.45){b.x=Math.max(.55,Math.min(7.45,b.x));b.vx*=-.75;b.spin*=-.8}
+    b.vy=Math.min(13,b.vy+17*dt); b.spin*=Math.exp(-.32*dt);
+    b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.spin*dt;b.cool-=dt;
     const sin=Math.sin(b.angle), cos=Math.cos(b.angle);
-    for(const [lx,ly] of [[-.40,-.18],[.40,-.14],[0,.49],[0,0]]) {
-      const px=b.x+lx*cos-ly*sin, py=b.y+lx*sin+ly*cos+.09;
-      const col=Math.floor(px), y=Math.floor(py);
+    for(const [lx,ly] of contacts) {
+      const rx=lx*cos-ly*sin, ry=lx*sin+ly*cos;
+      let px=b.x+rx;
+      if(px<.02 || px>7.98){
+        const normal=px<.02?1:-1;
+        b.x+=(normal===1?.02:7.98)-px;
+        rebound(b,rx,ry,normal,0,.32);
+        px=b.x+rx;
+      }
+      const py=b.y+ry, col=Math.floor(px), y=Math.floor(py);
       if(y<0 || col<0 || col>7)continue;
       const block=rowAt(y)[col];
-      if(!block.hp || b.cool>0 || b.vy<=0)continue;
-      const impact=b.vy;
-      b.y-=py-y+.015;b.vy=-Math.max(1.7,Math.min(4.5,impact*.40));
-      b.vx=Math.max(-3.4,Math.min(3.4,b.vx*.57+(b.x-px)*3+(Math.random()-.5)*1.2));
-      b.spin=(b.x-px)*9+b.vx;b.cool=.09;
+      if(!block.hp)continue;
+      const sides=[[py-y,0,-1],[px-col,-1,0],[col+1-px,1,0],[y+1-py,0,1]];
+      const [overlap,nx,ny]=sides.reduce((a,c)=>a[0]<c[0]?a:c);
+      const strikes=b.cool<=0;
+      const breaks=strikes && block.hp<=pick[3];
+      if(breaks){
+        b.vx*=.86;b.vy*=.74;b.spin*=.87;
+      }else{
+        b.x+=nx*(overlap+.002);b.y+=ny*(overlap+.002);
+        rebound(b,rx,ry,nx,ny,.22);
+      }
+      if(!strikes)continue;
+      b.cool=.16;
       block.hp=Math.max(0,block.hp-pick[3]);hp--;depth=Math.max(depth,y+1);
       if(!block.hp)score+=ores[block.kind][3];
       for(let i=0;i<6;i++)dust.push({x:px,y:py,vx:(Math.random()-.5)*3,vy:-Math.random()*3,life:.36,color:ores[block.kind][1]});
@@ -76,31 +106,39 @@
     for(const key of rows.keys())if(key<Math.floor(camera)-4)rows.delete(key);
     for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=9*dt;if(d.life<=0)dust.splice(i,1)}
   }
-  // Набор объёмных деталей кирки: вращаем вершины и рисуем видимые грани по глубине.
+  // Выдавливаем силуэты головы, рукояти и обмотки в объёмные детали.
   function drawPick(x,y,size,angle,twist,model=pick) {
-    const parts=[[0,.15, .12,.78,.13,'#ad7546'],[0,-.24,.29,.2,.24,model[1]]];
-    for(const side of [-1,1]) for(let i=1;i<=3;i++)parts.push([side*i*.13,-.29+i*i*.018,.16,.14,.18,model[1]]);
     const faces=[];
-    for(const [cx,cy,w,h,d,color] of parts){
-      const pts=[];
-      for(let k=0;k<8;k++){
-        const a=cx+((k&1)?w:-w)/2, b=cy+((k&2)?h:-h)/2, z=((k&4)?d:-d)/2;
-        const u=a*Math.cos(twist)+z*Math.sin(twist), v=b*.97-z*.20;
-        pts.push([x+(u*Math.cos(angle)-v*Math.sin(angle))*size,y+(u*Math.sin(angle)+v*Math.cos(angle))*size,z*Math.cos(twist)-a*Math.sin(twist)+b*.2]);
+    const rect=(l,t,r,b)=>[[l,t],[r,t],[r,b],[l,b]];
+    function prism(shape,thickness,color,texture,offset=0){
+      const layers=[-thickness/2,thickness/2].map(z=>shape.map(([a,b])=>{
+        const depth=z+offset, u=a*Math.cos(twist)+depth*Math.sin(twist);
+        const w=depth*Math.cos(twist)-a*Math.sin(twist), v=b*.974-w*.225;
+        return [x+size*(u*Math.cos(angle)-v*Math.sin(angle)),y+size*(u*Math.sin(angle)+v*Math.cos(angle)),w*.974+b*.225];
+      }));
+      function face(points,shade,tex){
+        faces.push({points,shade,tex,color,z:points.reduce((sum,p)=>sum+p[2],0)/points.length});
       }
-      for(const [indices,shade] of [[[0,1,3,2],.42],[[4,5,7,6],0],[[0,4,6,2],.28],[[1,5,7,3],.22],[[0,1,5,4],.08],[[2,3,7,6],.36]]){
-        const points=indices.map(i=>pts[i]);faces.push({points,z:points.reduce((s,p)=>s+p[2],0)/4,color,shade});
-      }
+      face(layers[0],.42);face(layers[1],0,texture);
+      shape.forEach((v,i)=>{
+        const j=(i+1)%shape.length;
+        face([layers[0][i],layers[0][j],layers[1][j],layers[1][i]],shape[j][0]>v[0]?.1:.38);
+      });
     }
-    for(const f of faces.sort((a,b)=>a.z-b.z)){ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();ctx.fillStyle=f.color;ctx.fill();
-      const material=materials[f.color==='#ad7546' ? 5 : 5+picks.indexOf(model)];
-      if(material){
-        const [a,b,,d]=f.points;
-        ctx.save();ctx.clip();
-        ctx.transform((b[0]-a[0])/64,(b[1]-a[1])/64,(d[0]-a[0])/64,(d[1]-a[1])/64,a[0],a[1]);
-        ctx.drawImage(material,0,0);ctx.restore();
+    prism([[-.07,-.32],[.07,-.32],[.05,.48],[.08,.56],[-.07,.58],[-.09,.5]],.13,'#966238',5);
+    for(let i=0;i<4;i++){const t=.17+i*.08;prism([[-.073,t+.024],[.063,t],[.063,t+.042],[-.073,t+.066]],.15,'#493031');}
+    prism([[-.58,.025],[-.48,-.19],[-.28,-.34],[-.07,-.39],[.12,-.38],[.35,-.32],[.54,-.21],[.59,-.085],[.35,-.18],[.12,-.21],[-.12,-.22],[-.33,-.16]],.20,model[1],5+picks.indexOf(model));
+    prism(rect(-.099,-.36,.097,-.175),.23,'#806642');
+    prism(rect(-.039,-.307,.039,-.237),.025,'#f1d8a0',null,.122);
+    for(const f of faces.sort((a,b)=>a.z-b.z)){
+      ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();
+      ctx.fillStyle=f.color;ctx.fill();
+      if(materials[f.tex]){
+        ctx.save();ctx.clip();ctx.translate(x,y);ctx.rotate(angle);
+        ctx.globalAlpha=.72;ctx.drawImage(materials[f.tex],-size*.65,-size*.47,size*1.3,size*1.08);ctx.restore();
       }
-      ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill()}
+      ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill();
+    }
   }
   function render() {
     if(!unit)return;
