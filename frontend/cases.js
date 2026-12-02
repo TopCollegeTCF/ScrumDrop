@@ -362,32 +362,103 @@ function renderAvatarOptions() {
 // Пополнение (демо, виртуальные монеты)
 // ---------------------------------------------------------------------------
 const topUpDialog = get('card-demo');
-const topUpButtons = topUpDialog.querySelectorAll('[data-amount]');
-get('top-up').onclick = () => {
+const topUpForm = get('top-up-form');
+const topUpRange = get('top-up-range');
+const topUpInput = get('top-up-amount');
+const topUpSubmit = get('top-up-submit');
+const topUp = { max: 1000, enabled: true, busy: false };
+
+// Сумма из поля ввода: целое число от 1 до лимита, иначе null.
+function topUpAmount() {
+  const raw = topUpInput.value.trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const amount = Number(raw);
+  return amount >= 1 && amount <= topUp.max ? amount : null;
+}
+
+function renderTopUp() {
+  const amount = topUpAmount();
+  topUpRange.max = topUpInput.max = topUp.max;
+  get('top-up-max-label').textContent = numberFormat.format(topUp.max);
+  get('top-up-unit').textContent = coinWord(amount ?? 0);
+  topUpInput.setAttribute('aria-invalid', amount === null ? 'true' : 'false');
+  topUpSubmit.textContent = amount === null ? 'Пополнить' : 'Пополнить на ' + numberFormat.format(amount);
+  topUpSubmit.disabled = topUp.busy || !topUp.enabled || amount === null;
+  topUpRange.disabled = topUpInput.disabled = topUp.busy || !topUp.enabled;
+  // Ползунок двигается вслед за ручным вводом; заливка дорожки — до текущего значения.
+  if (amount !== null) topUpRange.value = amount;
+  const percent = topUp.max > 1 ? (Number(topUpRange.value) - 1) / (topUp.max - 1) * 100 : 100;
+  topUpRange.style.setProperty('--fill', percent + '%');
+}
+
+function setTopUpAmount(amount) {
+  topUpInput.value = Math.min(topUp.max, Math.max(1, Math.round(amount)));
+  renderTopUp();
+}
+
+topUpRange.oninput = () => {
   get('top-up-status').textContent = '';
-  if (!topUpDialog.open) topUpDialog.showModal();
+  setTopUpAmount(Number(topUpRange.value));
 };
 
-for (const button of topUpButtons) {
-  button.onclick = async () => {
-    const amount = Number(button.dataset.amount);
-    if (!pendingTopUp || pendingTopUp.amount !== amount) pendingTopUp = { amount, requestId: uuid() };
-    topUpButtons.forEach(b => { b.disabled = true; });
-    get('top-up-status').textContent = 'Пополняем…';
-    try {
-      const data = await api('/wallet/top-up', { method: 'POST', body: pendingTopUp });
-      pendingTopUp = null;
-      state.user.balance = data.balance;
-      render();
-      get('top-up-status').textContent = 'Начислено ' + coins(amount) + '. Баланс: ' + data.balance + '.';
-    } catch (error) {
-      if (error.status !== 0) pendingTopUp = null;
-      get('top-up-status').textContent = error.message;
-    } finally {
-      topUpButtons.forEach(b => { b.disabled = false; });
+topUpInput.oninput = () => {
+  const amount = topUpAmount();
+  const raw = topUpInput.value.trim();
+  get('top-up-status').textContent = amount !== null || raw === '' ? ''
+    : 'Введите целое число от 1 до ' + numberFormat.format(topUp.max) + '.';
+  renderTopUp();
+};
+
+// При уходе из поля приводим значение к допустимому диапазону.
+topUpInput.onblur = () => {
+  const value = Number(topUpInput.value);
+  if (topUpInput.value.trim() === '' || !Number.isFinite(value)) setTopUpAmount(Number(topUpRange.value));
+  else setTopUpAmount(value);
+  get('top-up-status').textContent = '';
+};
+
+get('top-up').onclick = async () => {
+  get('top-up-status').textContent = '';
+  renderTopUp();
+  if (!topUpDialog.open) topUpDialog.showModal();
+  try {
+    const wallet = await api('/wallet');
+    if (wallet.topUp) {
+      topUp.max = wallet.topUp.max;
+      topUp.enabled = wallet.topUp.enabled;
+      if (Number(topUpInput.value) > topUp.max) topUpInput.value = topUp.max;
+      if (!topUp.enabled) get('top-up-status').textContent = 'Пополнение пока недоступно.';
+      renderTopUp();
     }
-  };
-}
+  } catch {
+    // Лимит не получили — работаем со значением по умолчанию, сервер всё равно проверит сумму.
+  }
+};
+
+topUpForm.onsubmit = async event => {
+  event.preventDefault();
+  const amount = topUpAmount();
+  if (amount === null || topUp.busy) return;
+  if (!pendingTopUp || pendingTopUp.amount !== amount) pendingTopUp = { amount, requestId: uuid() };
+  topUp.busy = true;
+  renderTopUp();
+  get('top-up-status').textContent = 'Пополняем…';
+  try {
+    const data = await api('/wallet/top-up', { method: 'POST', body: pendingTopUp });
+    pendingTopUp = null;
+    state.user.balance = data.balance;
+    render();
+    get('top-up-status').textContent = 'Начислено ' + coins(amount) + '. Баланс: ' + data.balance + '.';
+  } catch (error) {
+    if (error.status !== 0) pendingTopUp = null;
+    get('top-up-status').textContent = error.message;
+  } finally {
+    topUp.busy = false;
+    renderTopUp();
+  }
+};
+
+renderTopUp();
 
 // ---------------------------------------------------------------------------
 // Навигация по разделам

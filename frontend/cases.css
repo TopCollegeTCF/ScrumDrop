@@ -111,8 +111,23 @@ dialog{width:min(390px,90vw);padding:24px;border-radius:22px;text-align:center;b
 .auth-form a { text-decoration:underline }
 .form-error { margin:0; color:#ff9db2 }
 .form-error:empty { display:none }
-.top-up-options { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:6px }
-#top-up-status { color:#a1ea61 }
+.top-up-form { display:grid; gap:10px; margin-top:6px; text-align:left }
+.top-up-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-weight:600 }
+.top-up-input { display:inline-flex; align-items:center; gap:6px; color:#c9b5d9; font-size:.9rem }
+#top-up-amount { width:7.5ch; padding:7px 10px; border:1px solid #534c61; border-radius:10px; background:#08080b; color:#f4efff; font:650 1rem system-ui; font-variant-numeric:tabular-nums; text-align:right }
+#top-up-amount:focus-visible { outline:none; border-color:#a884ff }
+#top-up-amount[aria-invalid="true"] { border-color:#ff6f91 }
+#top-up-range { --fill:0%; width:100%; height:22px; margin:0; background:transparent; accent-color:#be8ef1; -webkit-appearance:none; appearance:none; cursor:pointer }
+#top-up-range::-webkit-slider-runnable-track { height:6px; border-radius:6px; background:linear-gradient(90deg,#be8ef1 var(--fill),#2b2535 var(--fill)) }
+#top-up-range::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; margin-top:-7px; border-radius:50%; border:3px solid #100d16; background:#f0ebf9; box-shadow:0 0 0 1px #be8ef1 }
+#top-up-range::-moz-range-track { height:6px; border-radius:6px; background:#2b2535 }
+#top-up-range::-moz-range-progress { height:6px; border-radius:6px; background:#be8ef1 }
+#top-up-range::-moz-range-thumb { width:14px; height:14px; border-radius:50%; border:3px solid #100d16; background:#f0ebf9; box-shadow:0 0 0 1px #be8ef1 }
+#top-up-range:focus-visible { outline:2px solid #a1ea61; outline-offset:4px; border-radius:6px }
+#top-up-range:disabled { opacity:.48; cursor:default }
+.top-up-limits { display:flex; justify-content:space-between; margin-top:-4px; color:#8f879c; font-size:.75rem; font-variant-numeric:tabular-nums }
+.top-up-form .cta { justify-self:center; margin-top:4px }
+#top-up-status { margin-bottom:0; color:#a1ea61 }
 #top-up-status:empty { display:none }
 .session-box { margin-top:24px; padding-top:18px; border-top:1px solid #29272f; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between }
 .session-box p { margin:0; overflow-wrap:anywhere }
