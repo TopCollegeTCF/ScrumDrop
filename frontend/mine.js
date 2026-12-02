@@ -1,16 +1,16 @@
-import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs';
+import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=reels-hp';
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
   let round=createRound(0,3.5), phase='idle', camera=0, payout=0, pending=null;
   const countInput=el('mine-count');
   function preview(){
-    round=createRound(0,Number(el('mine-aim').value),Number(countInput.value));
+    round=createRound(0,Number(el('mine-aim').value),Number(countInput.querySelector(':checked').value));
     camera=0;phase='idle';
     updatePrice();updateHud();render();
   }
   function updatePrice(){
-    el('mine-start').textContent='Бросить · '+throwCost(Number(countInput.value)).toLocaleString('ru-RU')+' монет';
+    el('mine-start').textContent='Бросить · '+throwCost(Number(countInput.querySelector(':checked').value)).toLocaleString('ru-RU')+' монет';
   }
   countInput.onchange=preview;
   const app=window.ScrumDrop;
@@ -86,7 +86,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs';
   sprite.width = sprite.height = spriteUnit * 1.5;
   const spriteCtx = sprite.getContext('2d');
   spriteCtx.imageSmoothingEnabled = false;
-  function drawPick(x,y,size,angle,twist,model=round.material) {
+  function drawPick(x,y,size,angle,twist,model) {
     spriteCtx.clearRect(0,0,sprite.width,sprite.height);
     paintPick(spriteCtx,sprite.width/2,sprite.height/2,spriteUnit,angle,twist,model);
     ctx.drawImage(sprite,x-size*.75,y-size*.75,size*1.5,size*1.5);
@@ -172,38 +172,46 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs';
     if(phase==='roll')drawReel();
     else if(phase!=='done'){
       for(const tool of tools)if(tool.hp)drawPick(tool.x*unit,(tool.y+top)*unit,unit*1.04,tool.angle,.42+.38*Math.sin(tool.angle),tool.pick);
+      if(phase==='fall')for(const tool of tools)if(tool.hp)drawHearts(tool,top);
+
     }
   }
-  let targetSlot=0;
-  function drawReel() {
-    const duration=reduced.matches ? 0 : 2.2;
-    const t=duration ? Math.min(1,roll/duration) : 1;
-    const position=targetSlot*(1-Math.pow(1-t,3));
-    const slot=Math.min(116,(width-24)/3), mid=height/2;
-    const nearest=Math.round(position);
-    ctx.save();
-    ctx.fillStyle='#090610b8';ctx.fillRect(0,0,width,height);
-    ctx.fillStyle='#191222';ctx.fillRect(0,mid-91,width,182);
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='#ebdffb';ctx.font='600 16px system-ui';
-    ctx.fillText(t===1?'Выпала кирка':'Выбор кирки',width/2,mid-68);
-    for(let i=nearest-3;i<=nearest+3;i++){
-      const model=picks[(i%picks.length+picks.length)%picks.length];
-      const x=width/2+(i-position)*slot;
-      ctx.fillStyle=i===nearest?'#3a2450':'#22192c';
-      ctx.fillRect(x-slot/2+2,mid-42,slot-4,90);
-      drawPick(x,mid-4,Math.min(54,slot*.57),-.46,.35,model);
-      ctx.fillStyle=i===nearest?'#ffffff':'#bfaecc';
-      ctx.font='600 '+Math.min(13,slot*.145)+'px system-ui';
-      ctx.fillText(model[0],x,mid+35);
+  const heart=new Path2D('M0 1H1V0H3V1H4V0H6V1H7V4H6V5H5V6H4V7H3V6H2V5H1V4H0Z');
+  function drawHearts(tool,top){
+    const scale=Math.min(1.6,unit/55);
+    const x=Math.max(1,Math.min(width-40*scale,tool.x*unit-19.5*scale));
+    const y=Math.max(22,(tool.y+top-.72)*unit-7*scale);
+    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+    const fill=5*tool.hp/tool.pick[2];
+    for(let i=0;i<5;i++){
+      ctx.fillStyle='#452937';ctx.strokeStyle='#150c18';ctx.stroke(heart);ctx.fill(heart);
+      ctx.save();ctx.clip(heart);ctx.fillStyle='#ff546c';
+      ctx.fillRect(0,0,7*Math.max(0,Math.min(1,fill-i)),7);ctx.restore();ctx.translate(8,0);
     }
-    ctx.strokeStyle='#ae75ed';ctx.lineWidth=2;
-    ctx.strokeRect(width/2-slot/2+2,mid-42,slot-4,90);
-    ctx.fillStyle='#adf165';ctx.beginPath();
-    ctx.moveTo(width/2-6,mid-53);ctx.lineTo(width/2+6,mid-53);
-    ctx.lineTo(width/2,mid-44);ctx.fill();
-    ctx.fillStyle='#adf165';ctx.font='600 14px system-ui';
-    if(t===1)ctx.fillText(round.material[2]+' HP',width/2,mid+70);
+    ctx.restore();
+  }
+  function drawReel(){
+    const t=reduced.matches?1:Math.min(1,roll/2.2);
+    const n=round.tools.length, slot=Math.min(125,(width-12)/n), mid=height/2;
+    ctx.save();ctx.fillStyle='#100b17df';ctx.fillRect(0,mid-78,width,156);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='600 16px system-ui';ctx.fillStyle='#ebdffb';
+    ctx.fillText(n===1?'Материал кирки':'Материалы кирок',width/2,mid-55);
+    round.tools.forEach((tool,k)=>{
+      const x=width/2+(k-(n-1)/2)*slot, w=slot-4;
+      const end=2*picks.length+picks.indexOf(tool.pick);
+      const pos=k+(end-k)*(1-(1-t)**3);
+      ctx.fillStyle='#30213e';ctx.fillRect(x-w/2,mid-36,w,84);
+      ctx.save();ctx.beginPath();ctx.rect(x-w/2,mid-36,w,84);ctx.clip();
+      for(let i=Math.floor(pos);i<=Math.ceil(pos);i++){
+        const model=picks[i%picks.length], y=mid+(i-pos)*84;
+        drawPick(x,y-5,Math.min(55,w*.65),-.46,.35,model);
+        ctx.fillStyle='#eee6f6';ctx.font='600 12px system-ui';
+        ctx.fillText(model[0],x,y+32,w-4);
+      }
+      ctx.restore();ctx.strokeStyle=t===1?tool.pick[1]:'#79549b';
+      ctx.strokeRect(x-w/2,mid-36,w,84);
+    });
     ctx.restore();
   }
   function launch(){
@@ -237,7 +245,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs';
     phase='paying';
     if(!app.user){phase=before;autoThrow.checked=false;app.openLogin('#games');return}
     const userId=app.user.id;
-    if(!pending || pending.userId!==userId)pending={userId,count:Number(countInput.value),aim:Number(el('mine-aim').value),requestId:app.uuid()};
+    if(!pending || pending.userId!==userId)pending={userId,count:Number(countInput.querySelector(':checked').value),aim:Number(el('mine-aim').value),requestId:app.uuid()};
     countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;
     try{
       const data=await app.api('/minedrop/throw',{method:'POST',body:{aim:pending.aim,count:pending.count,requestId:pending.requestId}});
@@ -251,7 +259,6 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs';
       countInput.disabled=Boolean(pending);el('mine-start').disabled=false;el('mine-aim').disabled=Boolean(pending);return;
     }
     camera=roll=accumulator=0;phase='roll';
-    targetSlot=2*picks.length+picks.indexOf(round.material);
     el('mine-tool').textContent='Выбор кирки';
     countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
   };

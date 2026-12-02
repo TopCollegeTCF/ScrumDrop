@@ -38,3 +38,12 @@
 #mine {margin-inline:auto}
 
 #games .activity-card {margin-inline:auto}
+
+#mine-count {display:flex;gap:3px;border:0;margin:0;padding:0}
+#mine-count legend {font-size:.8rem;color:#c5bdcc;padding:0 0 3px}
+#mine-count label {position:relative;cursor:pointer}
+#mine-count input {position:absolute;opacity:0}
+#mine-count span {display:grid;place-items:center;min-width:32px;height:32px;background:#172215;color:#bcdfa3;border:1px solid #3d6032;border-radius:4px;font-weight:700}
+#mine-count input:checked+span {background:#a1ea61;color:#13210a;border-color:#c5ff87;box-shadow:0 2px 0 #3f6226}
+#mine-count input:focus-visible+span {outline:2px solid #c290ff;outline-offset:1px}
+#mine-count:disabled {opacity:.65}

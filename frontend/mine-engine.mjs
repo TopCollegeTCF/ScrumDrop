@@ -24,18 +24,20 @@ export function createRound(seed, aim, count=1) {
   const rows=new Map(), dust=[];
   let opened=-1, score=0, depth=0, done=false, status='Бросок!', steps=0;
   const chests=multipliers.slice();
-  for(let i=chests.length-1;i>0;i--){
-    const j=Math.floor(random()*(i+1));
-    [chests[i],chests[j]]=[chests[j],chests[i]];
+  for(let i=0;i<4;i++){
+    const pair=multipliers.slice(i*2,i*2+2);
+    if(random()<.5)pair.reverse();
+    chests[3-i]=pair[0];chests[4+i]=pair[1];
   }
-  let weight=random()*100;
-  const material=picks.find(model=>(weight-=model[4])<0)||picks.at(-1);
-
+  const pool=picks.slice();
   const start=Math.min(7.5-(count-1),Math.max(.5,aim-(count-1)/2));
-  const tools=Array.from({length:count},(_,i)=>({
-    x:start+i,y:-1.45,vx:(random()-.5)*2,vy:0,angle:-.45,spin:(random()>.5?1:-1)*3.2,cool:0,
-    pick:material,hp:material[2]
-  }));
+  const tools=Array.from({length:count},(_,i)=>{
+    let ticket=random()*pool.reduce((sum,model)=>sum+model[4],0);
+    const index=pool.findIndex(model=>(ticket-=model[4])<0);
+    const [pick]=pool.splice(index,1);
+    return {x:start+i,y:-1.45,vx:(random()-.5)*2,vy:0,angle:-.45,
+      spin:(random()>.5?1:-1)*3.2,cool:0,pick,hp:pick[2]};
+  });
   for(let y=0;y<chestRow;y++)rowAt(y);
   function finish(message){done=true;status=message}
   function rowAt(y) {
@@ -170,7 +172,7 @@ export function createRound(seed, aim, count=1) {
   }
 
   return {
-    tools, material, chestRow, dust, chests, rowAt,
+    tools, chestRow, dust, chests, rowAt,
     get opened(){return opened},
     get score(){return score}, get depth(){return depth}, get done(){return done}, get status(){return status},
     step(){
