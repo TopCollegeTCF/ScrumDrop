@@ -18,6 +18,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
   let best=Number(localStorage.getItem('scrumdrop-shaft-best-v1')) || 0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const materials = [];
+  const reelIcons=new Map();
   function loadAtlas(url, columns, rows, target) {
     const atlas = new Image();
     atlas.onload = () => {
@@ -29,6 +30,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
         tile.getContext('2d').drawImage(atlas,(i%columns)*w,Math.floor(i/columns)*h,w,h,0,0,64,64);
         target.push(tile);
       }
+      if(target===materials)reelIcons.clear();
       render();
     };
     atlas.src=url;
@@ -46,8 +48,10 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
     healthMeter.append(heart);
     return heart;
   });
+  let lastHp=[], lastScore=-1;
   function updateHud() {
     const {tools,score,depth,chestRow}=round;
+    lastHp=tools.map(tool=>tool.hp);lastScore=score;
     const hp=tools.reduce((sum,t)=>sum+t.hp,0);
     const maxHp=tools.reduce((sum,t)=>sum+t.pick[2],0);
     el('mine-tool').textContent=phase==='roll'?'Выбор кирки':tools.length===1?tools[0].pick[0]+' кирка':'Кирки: '+tools.filter(t=>t.hp).length+' / '+tools.length;
@@ -65,23 +69,32 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
   const autoThrow=el('mine-auto');
   let autoTimer;
   function scheduleAuto(){
-    clearTimeout(autoTimer);
-    if(autoThrow.checked && !document.hidden && location.hash==='#games' && (phase==='idle'||phase==='done')){
-      autoTimer=setTimeout(startThrow,1000);
+    if(!autoThrow.checked || document.hidden || location.hash!=='#games' || (phase!=='done' && phase!=='idle')){
+      clearTimeout(autoTimer);autoTimer=undefined;return;
     }
+    if(autoTimer===undefined)autoTimer=setTimeout(()=>{
+      autoTimer=undefined;
+      if(autoThrow.checked && !document.hidden && location.hash==='#games')startThrow();
+    },1000);
   }
   autoThrow.onchange=()=>{
-    clearTimeout(autoTimer);
+    clearTimeout(autoTimer);autoTimer=undefined;
     if(autoThrow.checked && (phase==='idle'||phase==='done'))startThrow();
   };
   async function finish(){
     phase="settling";
     payout=round.score;
-    await changeMineCoins(payout);
+    try{
+      await changeMineCoins(payout);
+    }catch(error){
+      autoThrow.checked=false;phase='done';
+      el('mine-status').textContent='Ошибка кошелька: '+error.message;
+      el('mine-start').disabled=false;countInput.disabled=false;el('mine-aim').disabled=false;render();return;
+    }
     phase='done';best=Math.max(best,payout);localStorage.setItem('scrumdrop-shaft-best-v1',best);
     el('mine-status').textContent=round.status+' Начислено монет: '+payout+'.';
     el('mine-start').disabled=false;countInput.disabled=false;updatePrice();el('mine-aim').disabled=false;
-    updateHud();render();scheduleAuto();
+    scheduleAuto();updateHud();render();
   }
   // Выдавливаем силуэты головы, рукояти и обмотки в объёмные детали.
   const sprite = document.createElement('canvas');
@@ -173,7 +186,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
     }
     for(const d of dust){ctx.fillStyle=d.color;ctx.fillRect(d.x*unit,(d.y+top)*unit,unit*.07,unit*.07)}
     if(phase==='roll')drawReel();
-    else if(phase!=='done'){
+    else if(phase==='idle'||phase==='fall'){
       for(const tool of tools)if(tool.hp)drawPick(tool.x*unit,(tool.y+top)*unit,unit*1.04,tool.angle,.42+.38*Math.sin(tool.angle),tool.pick);
       if(phase==='fall')for(const tool of tools)if(tool.hp)drawHearts(tool,top);
 
@@ -215,7 +228,16 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
       ctx.save();ctx.beginPath();ctx.rect(x-w/2,mid-36,w,84);ctx.clip();
       for(let i=Math.floor(pos);i<=Math.ceil(pos);i++){
         const model=picks[i%picks.length], y=mid+(i-pos)*84;
-        drawPick(x,y-5,Math.min(55,w*.65),-.46,.35,model);
+        if(!reelIcons.has(model)){
+          const icon=document.createElement('canvas');
+          icon.width=icon.height=sprite.width;
+          const iconCtx=icon.getContext('2d');
+          iconCtx.imageSmoothingEnabled=false;
+          paintPick(iconCtx,icon.width/2,icon.height/2,spriteUnit,-.46,.35,model);
+          reelIcons.set(model,icon);
+        }
+        const size=Math.min(55,w*.65)*1.5;
+        ctx.drawImage(reelIcons.get(model),x-size/2,y-5-size/2,size,size);
         ctx.fillStyle='#eee6f6';ctx.font='600 12px system-ui';
         ctx.fillText(model[0],x,y+32,w-4);
       }
@@ -229,9 +251,9 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
   }
   function physics(dt){
     round.step();
-    camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-1.6))-camera)*(1-Math.exp(-7*dt));
+    if(!round.done)camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-1.6))-camera)*(1-Math.exp(-7*dt));
     if(round.done){
-      if(round.opened>=0)camera=round.chestRow+2-height/unit*.48;
+      if(round.opened>=0 && unit>0)camera=round.chestRow+2-height/unit*.48;
       finish();
     }else if(round.status!==el('mine-status').textContent)el('mine-status').textContent=round.status;
   }
@@ -240,7 +262,9 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
     const dt=Math.min(.05,(t-previous)/1000||0);previous=t;
     if(phase==='roll'){roll+=dt;if(roll >= (reduced.matches ? .85 : 3.05))launch()}
     else if(phase==='fall'){accumulator+=dt;while(accumulator>=1/120 && phase==='fall'){physics(1/120);accumulator-=1/120}}
-    if(phase==='fall')updateHud();
+    if(phase==='fall' && (round.tools.some((tool,i)=>tool.hp!==lastHp[i]) || round.score!==lastScore)){
+      updateHud();
+    }
     render();if(phase==='roll'||phase==='fall')request=requestAnimationFrame(frame);
   }
   function resume() {
@@ -250,14 +274,16 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
   }
   async function startThrow(){
     if(phase!=='idle' && phase!=='done')return;
-    clearTimeout(autoTimer);
+    clearTimeout(autoTimer);autoTimer=undefined;
     const before=phase;
     phase='paying';
     const count=Number(countInput.querySelector(':checked').value), aim=Number(el('mine-aim').value);
     countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;
-    if(!await changeMineCoins(-throwCost(count))){
+    try{
+      if(!await changeMineCoins(-throwCost(count)))throw new Error('Для следующего броска нужно '+throwCost(count)+' монет.');
+    }catch(error){
       phase=before;autoThrow.checked=false;
-      el('mine-status').textContent='Недостаточно монет. Для броска нужно '+throwCost(count)+'.';
+      el('mine-status').textContent=(before==='done'?round.status+' Начислено монет: '+payout+'. ':'')+error.message;
       countInput.disabled=false;el('mine-start').disabled=false;el('mine-aim').disabled=false;return;
     }
     round=createRound(crypto.getRandomValues(new Uint32Array(1))[0],aim,count);
