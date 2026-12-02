@@ -52,7 +52,30 @@
     el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё';el('mine-aim').disabled=false;
     updateHud();
   }
-  const contacts = [[-.54,-.05],[.51,-.14],[0,-.31],[0,.54],[0,.2]];
+  const contacts = [[-.58,.025],[-.48,-.19],[-.28,-.34],[0,-.39],[.35,-.32],[.59,-.085],[-.09,.5],[.08,.56],[-.07,.58],[0,.2]];
+  function contactOffset(lx,ly,angle) {
+    const twist=.42+.38*Math.sin(angle);
+    const u=lx*Math.cos(twist), v=ly*.974+lx*Math.sin(twist)*.225;
+    return [1.04*(u*Math.cos(angle)-v*Math.sin(angle)),1.04*(u*Math.sin(angle)+v*Math.cos(angle))];
+  }
+  function solid(x,y) {
+    return y>=0 && x>=0 && x<8 && rowAt(y)[x].hp>0;
+  }
+  function entryFace(ax,ay,px,py,col,row) {
+    const dx=px-ax, dy=py-ay;
+    let face=null, latest=-1;
+    function enter(time,nx,ny,overlap) {
+      const along=nx ? ay+time*dy-row : ax+time*dx-col;
+      if(along>=-1e-8 && along<=1+1e-8 && time>=0 && time<=1 && time>latest && !solid(col+nx,row+ny)){
+        latest=time;face=[overlap,nx,ny];
+      }
+    }
+    if(dx>0 && ax<=col)enter((col-ax)/dx,-1,0,px-col);
+    if(dx<0 && ax>=col+1)enter((col+1-ax)/dx,1,0,col+1-px);
+    if(dy>0 && ay<=row)enter((row-ay)/dy,0,-1,py-row);
+    if(dy<0 && ay>=row+1)enter((row+1-ay)/dy,0,1,row+1-py);
+    return face;
+  }
   function rebound(b, rx, ry, nx, ny, restitution) {
     // Скорость точки контакта с учётом вращения вокруг центра масс.
     const vx=b.vx-b.spin*ry, vy=b.vy+b.spin*rx;
@@ -62,18 +85,24 @@
     const impulse=-(1+restitution)*speed/(1+lever*lever/inertia);
     const tangent=rx*nx+ry*ny;
     const slip=(-vx*ny+vy*nx)/(1+tangent*tangent/inertia);
-    const friction=Math.max(-impulse*.36,Math.min(impulse*.36,-slip));
+    let friction=Math.max(-impulse*.36,Math.min(impulse*.36,-slip));
+    if(ny===0) {
+      // Продольное трение о стенку может погасить падение, но не обратить его вверх.
+      const vertical=friction*nx;
+      friction=(b.vy>=0 ? Math.max(-b.vy,Math.min(0,vertical)) : Math.min(-b.vy,Math.max(0,vertical)))*nx;
+    }
     b.vx+=impulse*nx-friction*ny;
     b.vy+=impulse*ny+friction*nx;
     b.spin+=(lever*impulse+tangent*friction)/inertia;
   }
   function physics(dt) {
     const b=body;
+    const oldX=b.x, oldY=b.y, oldAngle=b.angle;
     b.vy=Math.min(13,b.vy+17*dt); b.spin*=Math.exp(-.32*dt);
     b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.spin*dt;b.cool-=dt;
-    const sin=Math.sin(b.angle), cos=Math.cos(b.angle);
     for(const [lx,ly] of contacts) {
-      const rx=lx*cos-ly*sin, ry=lx*sin+ly*cos;
+      const [rx,ry]=contactOffset(lx,ly,b.angle);
+      const [oldRx,oldRy]=contactOffset(lx,ly,oldAngle);
       let px=b.x+rx;
       if(px<.02 || px>7.98){
         const normal=px<.02?1:-1;
@@ -85,8 +114,9 @@
       if(y<0 || col<0 || col>7)continue;
       const block=rowAt(y)[col];
       if(!block.hp)continue;
-      const sides=[[py-y,0,-1],[px-col,-1,0],[col+1-px,1,0],[y+1-py,0,1]];
-      const [overlap,nx,ny]=sides.reduce((a,c)=>a[0]<c[0]?a:c);
+      const face=entryFace(oldX+oldRx,oldY+oldRy,px,py,col,y);
+      if(!face)continue;
+      const [overlap,nx,ny]=face;
       const strikes=b.cool<=0;
       const breaks=strikes && block.hp<=pick[3];
       if(breaks){
