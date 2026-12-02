@@ -38,7 +38,9 @@
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
       const r=Math.random(), richness=1-Math.exp(-y/18);
       const kind=y===0?0:r<.10*richness?4:r<.31*richness?3:r<.66*richness?2:r<.78?1:0;
-      return {kind,hp:ores[kind][2]};
+      const bonus=y>0 ? Math.random() : 1;
+      const special=bonus<.025 ? 'tnt' : bonus<.04 ? 'bench' : null;
+      return {kind,special,hp:special ? 1 : ores[kind][2]};
     }));
     return rows.get(y);
   }
@@ -115,6 +117,21 @@
     b.vy+=impulse*ny+friction*nx;
     b.spin+=(lever*impulse+tangent*friction)/inertia;
   }
+  function explode(col,row) {
+    // У области чётной ширины центр лежит на пересечении четырёх клеток.
+    const cx=col+(col<4 ? 1 : 0), cy=row+1;
+    for(let y=Math.max(0,cy-2);y<cy+2;y++) {
+      for(let x=Math.max(0,cx-2);x<Math.min(8,cx+2);x++) {
+        if(Math.hypot(x+.5-cx,y+.5-cy)>2)continue;
+        const block=rowAt(y)[x];
+        if(!block.hp)continue;
+        block.hp=0;
+        if(!block.special)score+=ores[block.kind][3];
+        for(let i=0;i<5;i++)dust.push({x:x+Math.random(),y:y+Math.random(),vx:(x+.5-cx)*3,vy:(y+.5-cy)*3,life:.45,color:i%2?'#ffba52':'#ec6140'});
+      }
+    }
+    el('mine-status').textContent='Динамит взорвался!';
+  }
   function physics(dt) {
     const b=body;
     const oldX=b.x, oldY=b.y, oldAngle=b.angle;
@@ -153,8 +170,18 @@
         b.spin+=direction*(1+Math.random()*1.5);
       }
       b.cool=.16;
-      block.hp=Math.max(0,block.hp-pick[3]);hp--;depth=Math.max(depth,y+1);
-      if(!block.hp)score+=ores[block.kind][3];
+      hp--;depth=Math.max(depth,y+1);
+      if(block.special==='tnt')explode(col,y);
+      else if(block.special==='bench'){
+        block.hp=0;
+        pick=picks[Math.min(picks.indexOf(pick)+1,picks.length-1)];
+        hp=pick[2];
+        el('mine-tool').textContent=pick[0]+' кирка';
+        el('mine-status').textContent='Верстак! '+pick[0]+' кирка · прочность восстановлена.';
+      }else{
+        block.hp=Math.max(0,block.hp-pick[3]);
+        if(!block.hp)score+=ores[block.kind][3];
+      }
       for(let i=0;i<6;i++)dust.push({x:px,y:py,vx:(Math.random()-.5)*3,vy:-Math.random()*3,life:.36,color:ores[block.kind][1]});
       updateHud();if(!hp)finish();break;
     }
@@ -216,6 +243,30 @@
       ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill();
     }
   }
+  function drawSpecial(type,sx,sy){
+    ctx.save();ctx.translate(sx,sy);ctx.scale(unit/16,unit/16);
+    const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+    if(type==='tnt'){
+      rect(.25,.25,15.5,15.5,'#822d29');
+      for(const x of [1,6,11]){
+        rect(x,1,4,14,'#dc4933');rect(x,2,1,12,'#fc7850');
+      }
+      rect(0,5,16,6,'#ebd3ac');
+      // Три буквы на пиксельной перевязи.
+      ['111010111','010111010','010111010','010101010'].forEach((line,y)=>{
+        [...line].forEach((v,x)=>{if(v==='1')rect(3+x,6+y,1,1,'#36242a')});
+      });
+    }else{
+      rect(.25,.25,15.5,15.5,'#553624');
+      if(materials[5])ctx.drawImage(materials[5],1,1,14,14);
+      rect(1,1,14,6,'#c38b50');
+      for(const x of [4,8,12])rect(x,1,1,6,'#80552f');
+      rect(1,3,14,1,'#80552f');rect(0,7,16,2,'#483025');
+      rect(2,9,2,6,'#9b683c');rect(12,9,2,6,'#9b683c');
+      rect(7,10,1,4,'#ead2a1');rect(6,9,4,2,'#a5bac1');
+    }
+    ctx.restore();
+  }
   function render() {
     if(!unit)return;
     const top=2-camera, count=Math.ceil(height/unit-top);
@@ -228,6 +279,7 @@
     for(let y=Math.max(0,Math.floor(camera)-2);y<count;y++)rowAt(y).forEach((b,x)=>{
       if(!b.hp)return;
       const [base,ore,max]=ores[b.kind], sx=x*unit,sy=(y+top)*unit;
+      if(b.special){drawSpecial(b.special,sx,sy);return}
       ctx.fillStyle=base;ctx.fillRect(sx+1,sy+1,unit-2,unit-2);
       if(materials[b.kind]) {
         ctx.drawImage(materials[b.kind],sx+1,sy+1,unit-2,unit-2);
