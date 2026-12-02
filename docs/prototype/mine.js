@@ -16,6 +16,18 @@
   let width, height, unit, request, previous, accumulator=0, roll=0;
   let best=Number(localStorage.getItem('scrumdrop-shaft-best-v1')) || 0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const materials = [];
+  const atlas = new Image();
+  atlas.onload = () => {
+    for (let i=0; i<12; i++) {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 64;
+      tile.getContext('2d').drawImage(atlas,(i%4)*128,Math.floor(i/4)*128,128,128,0,0,64,64);
+      materials.push(tile);
+    }
+    render();
+  };
+  atlas.src = 'mine-materials.jpg';
   function rowAt(y) {
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
       const r=Math.random(), richness=1-Math.exp(-y/18);
@@ -80,19 +92,33 @@
         const points=indices.map(i=>pts[i]);faces.push({points,z:points.reduce((s,p)=>s+p[2],0)/4,color,shade});
       }
     }
-    for(const f of faces.sort((a,b)=>a.z-b.z)){ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();ctx.fillStyle=f.color;ctx.fill();ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill()}
+    for(const f of faces.sort((a,b)=>a.z-b.z)){ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();ctx.fillStyle=f.color;ctx.fill();
+      const material=materials[f.color==='#ad7546' ? 5 : 5+picks.indexOf(pick)];
+      if(material){
+        const [a,b,,d]=f.points;
+        ctx.save();ctx.clip();
+        ctx.transform((b[0]-a[0])/64,(b[1]-a[1])/64,(d[0]-a[0])/64,(d[1]-a[1])/64,a[0],a[1]);
+        ctx.drawImage(material,0,0);ctx.restore();
+      }
+      ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill()}
   }
   function render() {
     if(!unit)return;
     const top=2-camera, count=Math.ceil(height/unit-top);
     ctx.fillStyle='#100c19';ctx.fillRect(0,0,width,height);
+    ctx.imageSmoothingEnabled=false;
+    if(materials[11]){
+      ctx.save();ctx.globalAlpha=.18;ctx.fillStyle=ctx.createPattern(materials[11],'repeat');
+      ctx.fillRect(0,0,width,height);ctx.restore();
+    }
     for(let y=Math.max(0,Math.floor(camera)-2);y<count;y++)rowAt(y).forEach((b,x)=>{
       if(!b.hp)return;
       const [base,ore,max]=ores[b.kind], sx=x*unit,sy=(y+top)*unit;
       ctx.fillStyle=base;ctx.fillRect(sx+1,sy+1,unit-2,unit-2);
-      ctx.fillStyle='#ffffff20';ctx.fillRect(sx+1,sy+1,unit-2,unit*.09);
-      ctx.fillStyle=ore;
-      for(let i=0;i<6;i++){const u=(i*37+x*17+y*11)%78,v=(i*29+x*11+y*31)%73;ctx.fillRect(sx+unit*(.07+u/100),sy+unit*(.14+v/100),unit*.10,unit*.09)}
+      if(materials[b.kind]) {
+        ctx.drawImage(materials[b.kind],sx+1,sy+1,unit-2,unit-2);
+      }
+      ctx.fillStyle='#ffffff20';ctx.fillRect(sx+1,sy+1,unit-2,unit*.05);
       if(b.hp<max){ctx.strokeStyle='#15101a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx+.3*unit,sy);ctx.lineTo(sx+.56*unit,sy+.35*unit);ctx.lineTo(sx+.42*unit,sy+.54*unit);ctx.stroke()}
     });
     for(const d of dust){ctx.fillStyle=d.color;ctx.fillRect(d.x*unit,(d.y+top)*unit,unit*.07,unit*.07)}
@@ -115,9 +141,19 @@
     cancelAnimationFrame(request);previous=performance.now();
     if(!document.hidden && location.hash==='#games')request=requestAnimationFrame(frame);
   }
-  el('mine-start').onclick=()=>{
+  function startThrow(){
+    if(phase==='roll' || phase==='fall')return;
     rows.clear();dust.length=0;camera=depth=hp=score=roll=accumulator=0;phase='roll';readyBody();
     el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
+  };
+  el('mine-start').onclick=startThrow;
+  canvas.onclick=event=>{
+    if(phase==='roll' || phase==='fall')return;
+    const rect=canvas.getBoundingClientRect();
+    const lane=Math.max(1,Math.min(8,1+Math.floor((event.clientX-rect.left)*8/rect.width)));
+    el('mine-aim').value=lane;
+    el('aim-value').textContent=lane+' / 8';
+    startThrow();
   };
   el('mine-aim').oninput=()=>{el('aim-value').textContent=el('mine-aim').value+' / 8';if(phase==='idle'){readyBody();render()}};
   new ResizeObserver(()=>{width=canvas.clientWidth;height=canvas.clientHeight;if(!width)return;unit=width/8;
