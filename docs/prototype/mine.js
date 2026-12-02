@@ -259,7 +259,9 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
   }
   function frame(t) {
     request=0;
-    const dt=Math.min(.05,(t-previous)/1000||0);previous=t;
+    // Первый кадр после запуска или возврата во вкладку задаёт начало отсчёта.
+    const dt=previous===undefined ? 0 : Math.max(0,Math.min(.05,(t-previous)/1000));
+    previous=t;
     if(phase==='roll'){roll+=dt;if(roll >= (reduced.matches ? .85 : 3.05))launch()}
     else if(phase==='fall'){accumulator+=dt;while(accumulator>=1/120 && phase==='fall'){physics(1/120);accumulator-=1/120}}
     if(phase==='fall' && (round.tools.some((tool,i)=>tool.hp!==lastHp[i]) || round.score!==lastScore)){
@@ -269,7 +271,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
   }
   function resume() {
     scheduleAuto();
-    cancelAnimationFrame(request);previous=performance.now();
+    cancelAnimationFrame(request);previous=undefined;
     if(!document.hidden && location.hash==='#games')request=requestAnimationFrame(frame);
   }
   async function startThrow(){
