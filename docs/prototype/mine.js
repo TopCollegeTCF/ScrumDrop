@@ -60,7 +60,7 @@
   });
   function updateHud() {
     el('mine-score').textContent=score;
-    el('mine-depth').textContent=depth+' м';
+    el('mine-depth').textContent=depth+' / '+(chestRow+1)+' м';
     el('mine-best').textContent=best;
     el('mine-hp').textContent=hp+' / '+pick[2]+' HP';
     healthMeter.setAttribute('aria-valuemax',pick[2]);
@@ -73,11 +73,14 @@
   function readyBody() {
     body={x:Number(el('mine-aim').value),y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
   }
-  function finish(message) {
+  async function finish(message) {
+    if(phase!=='fall')return;
+    phase='settling';
+    await changeMineCoins(score);
     phase='done';best=Math.max(best,score);localStorage.setItem('scrumdrop-shaft-best-v1',best);
-    el('mine-status').textContent=message || 'Кирка сломалась. Добыто очков: '+score+'.';
-    el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё';el('mine-aim').disabled=false;
-    updateHud();
+    el('mine-status').textContent=(message || 'Кирка сломалась.')+' Начислено монет: '+score+'.';
+    el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё · 500 монет';el('mine-aim').disabled=false;
+    updateHud();render();
   }
   const blade = [[-.62,-.06],[-.52,-.23],[-.32,-.35],[-.12,-.40],[.12,-.40],[.32,-.35],[.52,-.23],[.62,-.06],[.40,-.18],[.18,-.23],[-.18,-.23],[-.40,-.18]];
   const shaft = [[-.065,-.31],[.065,-.31],[.065,.54],[.045,.58],[-.045,.58],[-.065,.54]];
@@ -342,8 +345,15 @@
     cancelAnimationFrame(request);previous=performance.now();
     if(!document.hidden && location.hash==='#games')request=requestAnimationFrame(frame);
   }
-  function startThrow(){
-    if(phase==='roll' || phase==='fall')return;
+  async function startThrow(){
+    if(phase!=='idle' && phase!=='done')return;
+    const before=phase;
+    phase='paying';
+    if(!await changeMineCoins(-500)){
+      phase=before;
+      el('mine-status').textContent='Недостаточно монет. Для броска нужно 500.';
+      return;
+    }
     chests=multipliers.slice();opened=-1;
     for(let i=chests.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));

@@ -5,8 +5,32 @@ const catalog = [
 ];
 const get = id => document.getElementById(id);
 const key = 'scrumdrop-openings-v1';
-const openings = JSON.parse(localStorage.getItem(key) || '[]');
-const balance = () => 100 - 30 * openings.length;
+const readOpenings = () => JSON.parse(localStorage.getItem(key) || '[]');
+let openings = readOpenings();
+const mineCoinsKey = 'scrumdrop-mine-coins-v1';
+const mineCoins = () => Number(localStorage.getItem(mineCoinsKey) || 0);
+const balance = () => 1000 - 30 * openings.length + mineCoins();
+function withWallet(action) {
+  return navigator.locks.request('scrumdrop-wallet', () => {
+    openings = readOpenings();
+    return action();
+  });
+}
+function changeMineCoins(amount) {
+  return withWallet(() => {
+    if (balance()+amount<0) return false;
+    localStorage.setItem(mineCoinsKey,String(mineCoins()+amount));
+    render();
+    return true;
+  });
+}
+window.addEventListener('storage', event => {
+  if (event.key===key || event.key===mineCoinsKey || event.key===null) {
+    openings=readOpenings();
+    render();
+    if (location.hash==='#upgrade') renderUpgrade();
+  }
+});
 let selected = 0;
 function showList(id, values, empty) {
   const panel = get(id);
@@ -71,7 +95,7 @@ catalog.forEach(([name, reward], index) => {
   };
   get('cases').append(card);
 });
-get('buy').onclick = () => {
+get('buy').onclick = () => withWallet(() => {
   if (balance()<30) {get('result').textContent='Недостаточно монет. Для открытия нужно 30.';return}
   const [name, reward] = catalog[selected];
   const item = Math.random() < 0.75 ? reward : 'Кристалл';
@@ -79,7 +103,7 @@ get('buy').onclick = () => {
   localStorage.setItem(key,JSON.stringify(openings));
   render();
   get('result').textContent = 'Твоя награда — '+item+'!';
-};
+});
 
 const nicknameKey = 'scrumdrop-nickname-v1';
 function displayName() {
@@ -176,12 +200,15 @@ function renderUpgrade() {
 }
 get('upgrade-form').onsubmit = event => {
   event.preventDefault();
-  const row = openings[Number(upgradeItem.value)];
-  row.upgraded = true;
-  localStorage.setItem(key,JSON.stringify(openings));
-  get('upgrade-status').textContent = row.item+' улучшен до +1.';
-  render();
-  renderUpgrade();
+  const index = Number(upgradeItem.value);
+  return withWallet(() => {
+    const row = openings[index];
+    row.upgraded = true;
+    localStorage.setItem(key,JSON.stringify(openings));
+    get('upgrade-status').textContent = row.item+' улучшен до +1.';
+    render();
+    renderUpgrade();
+  });
 };
 
 const reaction = get('reaction');
