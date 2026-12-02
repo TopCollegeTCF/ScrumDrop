@@ -11,6 +11,9 @@
     ['#674536','#997052',1,1], ['#414351','#767886',2,5],
     ['#45404c','#e8a541',4,18], ['#3d374f','#c77afb',6,42], ['#283e48','#69eedb',9,95], ['#20182c','#9468b2',14,180]
   ];
+  const chestRow=29; // Последний из 30 рядов занимает сокровищница.
+  const multipliers=[2,3,4,5,6,7,8,10];
+  let chests=[], opened=-1;
   const rows = new Map(), dust = [];
   let phase='idle', pick=picks[0], hp=0, score=0, depth=0, camera=0, body;
   let width, height, unit, request, previous, accumulator=0, roll=0;
@@ -33,13 +36,15 @@
     atlas.src=url;
   }
   loadAtlas('mine-materials.jpg',4,3,materials);
+  const chestTiles=[];
+  loadAtlas('mine-chests.png',2,1,chestTiles);
   const specialTiles=[];
   loadAtlas('mine-specials.png',3,1,specialTiles);
   const bladeMaterials = [5, 1, 7, 8, 9, 10];
   function rowAt(y) {
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
-      const r=Math.random(), richness=1-Math.exp(-y/18);
-      const kind=y===0?0:y>=8 && r<.035*richness?5:r<.10*richness?4:r<.31*richness?3:r<.66*richness?2:r<.78?1:0;
+      const r=Math.random(), richness=y/chestRow;
+      const kind=y===0?0:y>=8 && r<.035*richness?5:r<.10*richness?4:r<.31*richness?3:r<.85*richness?2:r<.78+.22*richness?1:0;
       const bonus=y>0 ? Math.random() : 1;
       const special=bonus<.025 ? 'tnt' : bonus<.04 ? 'bench' : null;
       return {kind,special,hp:special ? 1 : ores[kind][2]};
@@ -68,9 +73,9 @@
   function readyBody() {
     body={x:Number(el('mine-aim').value),y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
   }
-  function finish() {
+  function finish(message) {
     phase='done';best=Math.max(best,score);localStorage.setItem('scrumdrop-shaft-best-v1',best);
-    el('mine-status').textContent='Кирка сломалась. Добыто очков: '+score+'.';
+    el('mine-status').textContent=message || 'Кирка сломалась. Добыто очков: '+score+'.';
     el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё';el('mine-aim').disabled=false;
     updateHud();
   }
@@ -83,7 +88,7 @@
     return [1.04*(u*Math.cos(angle)-v*Math.sin(angle)),1.04*(u*Math.sin(angle)+v*Math.cos(angle))];
   }
   function solid(x,y) {
-    return y>=0 && x>=0 && x<8 && rowAt(y)[x].hp>0;
+    return y>=0 && y<chestRow && x>=0 && x<8 && rowAt(y)[x].hp>0;
   }
   function entryFace(ax,ay,px,py,col,row) {
     const dx=px-ax, dy=py-ay;
@@ -122,7 +127,7 @@
   function explode(col,row) {
     // У области чётной ширины центр лежит на пересечении четырёх клеток.
     const cx=col+(col<4 ? 1 : 0), cy=row+1;
-    for(let y=Math.max(0,cy-2);y<cy+2;y++) {
+    for(let y=Math.max(0,cy-2);y<Math.min(cy+2,chestRow);y++) {
       for(let x=Math.max(0,cx-2);x<Math.min(8,cx+2);x++) {
         if(Math.hypot(x+.5-cx,y+.5-cy)>2)continue;
         const block=rowAt(y)[x];
@@ -151,6 +156,14 @@
       }
       const py=b.y+ry, col=Math.floor(px), y=Math.floor(py);
       if(y<0 || col<0 || col>7)continue;
+      if(y>=chestRow){
+        opened=col;depth=chestRow+1;
+        const mined=score;
+        score*=chests[col];
+        camera=chestRow+2-height/unit*.48;
+        finish('Сундук! '+mined+' × '+chests[col]+' = '+score+' очков.');
+        return;
+      }
       const block=rowAt(y)[col];
       if(!block.hp)continue;
       const face=entryFace(oldX+oldRx,oldY+oldRy,px,py,col,y);
@@ -188,7 +201,6 @@
       updateHud();if(!hp)finish();break;
     }
     camera+= (Math.max(0,b.y-1.6)-camera)*(1-Math.exp(-7*dt));
-    for(const key of rows.keys())if(key<Math.floor(camera)-4)rows.delete(key);
     for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=9*dt;if(d.life<=0)dust.splice(i,1)}
   }
   // Выдавливаем силуэты головы, рукояти и обмотки в объёмные детали.
@@ -254,7 +266,7 @@
       ctx.save();ctx.globalAlpha=.18;ctx.fillStyle=ctx.createPattern(materials[11],'repeat');
       ctx.fillRect(0,0,width,height);ctx.restore();
     }
-    for(let y=Math.max(0,Math.floor(camera)-2);y<count;y++)rowAt(y).forEach((b,x)=>{
+    for(let y=Math.max(0,Math.floor(camera)-2);y<Math.min(count,chestRow);y++)rowAt(y).forEach((b,x)=>{
       if(!b.hp)return;
       const [base,ore,max]=ores[b.kind], sx=x*unit,sy=(y+top)*unit;
       ctx.fillStyle=b.special==='tnt'?'#ca4737':b.special==='bench'?'#a77144':base;ctx.fillRect(sx+1,sy+1,unit-2,unit-2);
@@ -265,6 +277,19 @@
       ctx.fillStyle='#ffffff20';ctx.fillRect(sx+1,sy+1,unit-2,unit*.05);
       if(!b.special && b.hp<max){ctx.strokeStyle='#15101a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx+.3*unit,sy);ctx.lineTo(sx+.56*unit,sy+.35*unit);ctx.lineTo(sx+.42*unit,sy+.54*unit);ctx.stroke()}
     });
+    const chestY=(chestRow+top)*unit;
+    if(chestY<height && chestY+unit>0){
+      for(let x=0;x<8;x++){
+        ctx.save();ctx.translate(x*unit,chestY);ctx.scale(unit/32,unit/32);
+        const tile=chestTiles[x===opened?1:0];
+        if(tile)ctx.drawImage(tile,0,0,32,32);
+        if(x===opened){
+          ctx.fillStyle='#ffedab';ctx.font='bold 8px system-ui';ctx.textAlign='center';
+          ctx.fillText('×'+chests[x],16,17);
+        }
+        ctx.restore();
+      }
+    }
     for(const d of dust){ctx.fillStyle=d.color;ctx.fillRect(d.x*unit,(d.y+top)*unit,unit*.07,unit*.07)}
     if(phase==='roll')drawReel();
     else if(phase!=='done')drawPick(body.x*unit,(body.y+top)*unit,unit*1.04,body.angle,.42+.38*Math.sin(body.angle));
@@ -319,6 +344,11 @@
   }
   function startThrow(){
     if(phase==='roll' || phase==='fall')return;
+    chests=multipliers.slice();opened=-1;
+    for(let i=chests.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [chests[i],chests[j]]=[chests[j],chests[i]];
+    }
     rows.clear();dust.length=0;camera=depth=hp=score=roll=accumulator=0;phase='roll';readyBody();
     let weight=Math.random()*100;
     pick=picks.find(model=>(weight-=model[4])<0)||picks.at(-1);
