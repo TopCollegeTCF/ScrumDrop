@@ -373,7 +373,7 @@ describe('апгрейдер, кошелёк, мини-игра', () => {
 
     assert.equal((await player.post('/wallet/top-up', { amount: 500, requestId })).status, 409);
     assert.equal((await player.post('/wallet/top-up', { amount: 0, requestId: randomUUID() })).status, 400);
-    assert.equal((await player.post('/wallet/top-up', { amount: 5000, requestId: randomUUID() })).status, 400);
+    assert.equal((await player.post('/wallet/top-up', { amount: 1_000_001, requestId: randomUUID() })).status, 400);
 
     const wallet = await player.get('/wallet');
     assert.equal(wallet.data.balance, 400);

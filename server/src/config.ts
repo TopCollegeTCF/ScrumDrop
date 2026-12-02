@@ -60,7 +60,7 @@ export const config = {
 
   signupBonus: int('SIGNUP_BONUS', 100, 0, 1_000_000),
   demoTopUp: bool('DEMO_TOP_UP', !isProduction),
-  topUpMax: int('TOP_UP_MAX', 1000, 1, 1_000_000),
+  topUpMax: int('TOP_UP_MAX', 1_000_000, 1, 1_000_000),
   // Сколько монет администратор может начислить или списать за одну операцию.
   adminAdjustMax: int('ADMIN_ADJUST_MAX', 100_000, 1, 1_000_000_000),
   maxUpgradeLevel: 1,

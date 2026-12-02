@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=home-5"><link rel="stylesheet" href="casino.css?v=7"><link rel="stylesheet" href="poker.css?v=poker-9"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=1"><link rel="stylesheet" href="skins.css?v=3"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=home-6"><link rel="stylesheet" href="casino.css?v=7"><link rel="stylesheet" href="poker.css?v=poker-9"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=1"><link rel="stylesheet" href="skins.css?v=3"></head>
 <body>
 <svg class="site-icons" width="0" height="0" aria-hidden="true" focusable="false">
     <symbol id="icon-catalog" viewBox="0 0 20 20">
@@ -466,14 +466,14 @@
 <div class="demo-card" aria-hidden="true"><span>ScrumDrop</span><span>•••• &nbsp; •••• &nbsp; •••• &nbsp; 0000</span></div>
 <p>Демо-режим: монеты виртуальные, карта не нужна.</p>
 <form class="top-up-form" id="top-up-form" novalidate>
-<div class="top-up-heading"><label for="top-up-amount">Сумма пополнения</label><span class="top-up-input"><input id="top-up-amount" type="number" inputmode="numeric" min="1" max="1000" step="1" value="100" aria-describedby="top-up-limits"> <span id="top-up-unit">монет</span></span></div>
-<input id="top-up-range" type="range" min="1" max="1000" step="1" value="100" aria-label="Сумма пополнения, ползунок" aria-describedby="top-up-limits">
-<div class="top-up-limits" id="top-up-limits"><span>1</span><span id="top-up-max-label">1000</span></div>
+<div class="top-up-heading"><label for="top-up-amount">Сумма пополнения</label><span class="top-up-input"><input id="top-up-amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="100" aria-describedby="top-up-limits"> <span id="top-up-unit">монет</span></span></div>
+<input id="top-up-range" type="range" min="0" max="1000" step="1" value="333" aria-label="Сумма пополнения, ползунок" aria-valuetext="100 монет" aria-describedby="top-up-limits">
+<div class="top-up-limits" id="top-up-limits" aria-hidden="true"></div>
 <button type="submit" class="cta" id="top-up-submit">Пополнить</button>
 </form>
 <p id="top-up-status" role="status"></p>
 </dialog>
-<script src="cases.js?v=api-11"></script>
+<script src="cases.js?v=api-12"></script>
 <script src="skins.js?v=3"></script>
 <script src="guides.js?v=3"></script>
 <script src="stake.js?v=1"></script>
