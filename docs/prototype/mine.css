@@ -1,0 +1,22 @@
+.mine { max-width:790px; margin-bottom:22px; background:radial-gradient(ellipse at 70% 8%,#2d1454,transparent 58%) padding-box,var(--case-surface) }
+.mine-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px }
+.mine-header h2 { margin:0 }
+.mine-rules,#mine-status { color:#d5c8e3 }
+.mine-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:18px 0 }
+.mine-stats div { padding:8px 11px; border:1px solid #55436d; border-radius:9px; background:#0a080e }
+.mine-stats dt { color:#bdaacc; font-size:.875rem }
+.mine-stats dd { margin:0; color:#d5a5ff; font-weight:700; font-size:1.35rem }
+#mine-tool { min-height:1.5em; color:#bbf185 }
+.mine-board { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.mine-column { display:grid; align-content:start; gap:4px; min-width:0; padding:5px; background:#100b18; border:1px solid #584173; border-radius:9px; color:#ede2fa }
+.mine-column:enabled:hover { background:#231432; border-color:#c784ff }
+.mine-column:disabled { cursor:default }
+.mine-block { display:grid; place-content:center; min-height:40px; padding:2px; border-radius:5px; background:#282035; color:#eee0ff; font-size:.82rem }
+.mine-block strong { font-family:monospace; font-size:1.13rem; line-height:1 }
+.mine-block[data-kind="shale"] { background:#343046 }
+.mine-block[data-kind="amber"] { background:#573707; color:#ffd27b }
+.mine-block[data-kind="crystal"] { background:#3a1c61; color:#e4b7ff }
+.mine-block[data-kind="empty"] { background:#100b18; color:#b392d4 }
+.mine-chest { color:#d3a6ff; font-size:.82rem }
+.mine-chest.open { color:#bfed8b }
+#mine-status { min-height:3em; margin-bottom:0 }
