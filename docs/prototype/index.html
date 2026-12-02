@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=green-actions"><link rel="stylesheet" href="mine.css?v=voxel"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=green-actions"><link rel="stylesheet" href="mine.css?v=shaft"></head>
 <body>
 <header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
 <a href="#catalog"><span aria-hidden="true">▣</span> Кейсы</a>
@@ -12,12 +12,13 @@
 <section class="wrap activity" id="games" hidden>
 <h1 tabindex="-1">Мини-<span class="matrix">игры</span></h1>
 <article class="account-card mine" id="mine">
-<div class="mine-header"><h2>Шахта «Разлом»</h2><button class="cta cta-green" type="button" id="mine-start">Начать раунд</button></div>
-<p class="mine-rules">Выбери столбец, чтобы сбросить кирку. Прочность указана в HP, награда — рядом со знаком «+». Взрыв задевает соседние столбцы, а за полностью расчищенный столбец получишь сундук.</p>
-<dl class="mine-stats"><div><dt>Очки</dt><dd id="mine-score">0</dd></div><div><dt>Ходы</dt><dd id="mine-turns">0</dd></div><div><dt>Рекорд</dt><dd id="mine-best">0</dd></div></dl>
-<p id="mine-tool"></p>
-<div id="mine-board" class="mine-board" role="group" aria-label="Столбцы шахты"></div>
-<p id="mine-status" role="status">Начни раунд, чтобы спуститься в шахту.</p>
+<div class="mine-header"><h2>Шахта «Разлом»</h2><button class="cta cta-green" type="button" id="mine-start">Бросить кирку</button></div>
+<p>Выбери место броска. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки.</p>
+<div class="shaft-frame"><div class="shaft-meter"><b id="mine-tool">Кирка</b><span id="mine-hp">— HP</span><progress id="pick-health" value="0" max="1" aria-label="Прочность кирки"></progress></div>
+<canvas id="shaft" width="480" height="460" aria-label="Шахта шириной восемь блоков"></canvas></div>
+<label class="aim">Место броска <input id="mine-aim" type="range" min="1" max="8" value="4"><output id="aim-value">4 / 8</output></label>
+<div class="shaft-stats"><span>Глубина <b id="mine-depth">0 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
+<p id="mine-status" role="status">Кирка готова к броску.</p>
 </article>
 <article class="account-card activity-card"><h2>Тест реакции</h2>
 <p id="reaction-status" role="status">Нажми «Начать» и дождись зелёного сигнала.</p>
@@ -52,4 +53,4 @@
 <p>Демо: привязка карты и пополнение появятся позже.</p>
 <button type="button" class="cta" disabled>Привязать карту</button>
 </dialog>
-<script src="cases.js?v=activities"></script><script src="mine.js?v=voxel"></script></body></html>
+<script src="cases.js?v=activities"></script><script src="mine.js?v=shaft"></script></body></html>
