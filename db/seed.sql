@@ -14,7 +14,7 @@ INSERT INTO games (code, name, min_bet, max_bet, is_active) VALUES
     ('dice',      'Кости',                    10, 1000, TRUE),
     ('poker',     'Покер (Техасский холдем)', 40,  400, TRUE),
     ('rocket',    'Ракета',                   10, 1000, TRUE),
-    ('minedrop',  'MineDrop',                 10, 1000, TRUE)
+    ('minedrop',  'Шахта «Разлом»',          500, 500, TRUE)
 ON CONFLICT (code) DO NOTHING;
 
 -- Старые предметы и составы нужны для истории. Активные составы задаёт миграция 009.
