@@ -3,9 +3,9 @@
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
   // Координаты физики измеряются в блоках. Визуальная проекция использует те же оси X и Y.
   const picks = [
-    ['Деревянная', '#bc8457', 14, 1, 35], ['Каменная', '#a8a2ae', 20, 2, 28],
-    ['Железная', '#c4dbdd', 28, 3, 18], ['Золотая', '#ffce55', 24, 4, 10],
-    ['Алмазная', '#55e4d3', 40, 5, 7], ['Незеритовая', '#ab88bd', 58, 7, 2]
+    ['Деревянная', '#bc8457', 28, 1, 35], ['Каменная', '#a8a2ae', 40, 2, 28],
+    ['Железная', '#c4dbdd', 56, 3, 18], ['Золотая', '#ffce55', 48, 4, 10],
+    ['Алмазная', '#55e4d3', 80, 5, 7], ['Незеритовая', '#ab88bd', 116, 7, 2]
   ];
   const ores = [
     ['#674536','#997052',1,1], ['#414351','#767886',2,5],
@@ -42,12 +42,24 @@
     }));
     return rows.get(y);
   }
+  const healthMeter=el('pick-health');
+  const hearts=Array.from({length:10},()=>{
+    const heart=document.createElement('i');
+    heart.setAttribute('aria-hidden','true');
+    healthMeter.append(heart);
+    return heart;
+  });
   function updateHud() {
     el('mine-score').textContent=score;
     el('mine-depth').textContent=depth+' м';
     el('mine-best').textContent=best;
     el('mine-hp').textContent=hp+' / '+pick[2]+' HP';
-    el('pick-health').max=pick[2]; el('pick-health').value=hp;
+    healthMeter.setAttribute('aria-valuemax',pick[2]);
+    healthMeter.setAttribute('aria-valuenow',hp);
+    hearts.forEach((heart,i)=>{
+      const fill=Math.max(0,Math.min(1,hp/pick[2]*hearts.length-i));
+      heart.style.setProperty('--fill',fill*100+'%');
+    });
   }
   function readyBody() {
     body={x:Number(el('mine-aim').value),y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
@@ -58,8 +70,8 @@
     el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё';el('mine-aim').disabled=false;
     updateHud();
   }
-  const blade = [[-.68,.12],[-.60,-.11],[-.43,-.29],[-.20,-.41],[.08,-.42],[.25,-.34],[.49,-.32],[.55,-.18],[.32,-.13],[.13,-.19],[-.12,-.23],[-.35,-.15],[-.52,-.035]];
-  const shaft = [[-.09,-.30],[.055,-.31],[.045,.04],[.12,.38],[.13,.53],[.09,.62],[-.035,.60],[-.06,.40],[-.09,.13]];
+  const blade = [[-.62,-.06],[-.52,-.23],[-.32,-.35],[-.12,-.40],[.12,-.40],[.32,-.35],[.52,-.23],[.62,-.06],[.40,-.18],[.18,-.23],[-.18,-.23],[-.40,-.18]];
+  const shaft = [[-.065,-.31],[.065,-.31],[.065,.54],[.045,.58],[-.045,.58],[-.065,.54]];
   const contacts = [...blade,...shaft];
   function contactOffset(lx,ly,angle) {
     const twist=.42+.38*Math.sin(angle);
@@ -170,7 +182,10 @@
       });
     }
     prism(shaft,.145,'#966238',5);
-    for(let i=0;i<4;i++){const t=.23+i*.077, shift=i*.012;prism([[-.078+shift,t+.02],[.102+shift,t],[.106+shift,t+.048],[-.072+shift,t+.071]],.16,'#493031');}
+    for(let i=0;i<4;i++){
+      const t=.20+i*.085;
+      prism(rect(-.075,t,.075,t+.05),.16,'#493031');
+    }
     prism(blade,.23,model[1],5+picks.indexOf(model));
     prism(rect(-.099,-.36,.097,-.175),.23,'#806642');
     prism(rect(-.039,-.307,.039,-.237),.025,'#f1d8a0',null,.122);
