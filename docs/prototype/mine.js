@@ -17,17 +17,23 @@
   let best=Number(localStorage.getItem('scrumdrop-shaft-best-v1')) || 0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const materials = [];
-  const atlas = new Image();
-  atlas.onload = () => {
-    for (let i=0; i<12; i++) {
-      const tile = document.createElement('canvas');
-      tile.width = tile.height = 64;
-      tile.getContext('2d').drawImage(atlas,(i%4)*128,Math.floor(i/4)*128,128,128,0,0,64,64);
-      materials.push(tile);
-    }
-    render();
-  };
-  atlas.src = 'mine-materials.jpg';
+  const pickTextures = [];
+  function loadAtlas(url, columns, rows, target) {
+    const atlas = new Image();
+    atlas.onload = () => {
+      const w = atlas.width / columns, h = atlas.height / rows;
+      for (let i=0; i<columns*rows; i++) {
+        const tile=document.createElement('canvas');
+        tile.width=tile.height=64;
+        tile.getContext('2d').drawImage(atlas,(i%columns)*w,Math.floor(i/columns)*h,w,h,0,0,64,64);
+        target.push(tile);
+      }
+      render();
+    };
+    atlas.src=url;
+  }
+  loadAtlas('mine-materials.jpg',4,3,materials);
+  loadAtlas('pick-forge.jpg',3,2,pickTextures);
   function rowAt(y) {
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
       const r=Math.random(), richness=1-Math.exp(-y/18);
@@ -126,6 +132,12 @@
         rebound(b,rx,ry,nx,ny,.22);
       }
       if(!strikes)continue;
+      if(ny===-1){
+        const direction=b.x<.8 ? 1 : b.x>7.2 ? -1 : Math.random()<.5 ? -1 : 1;
+        b.vx=direction*(1.9+Math.random()*1.8);
+        b.vy=-Math.max(2.4, Math.min(4.4, Math.abs(b.vy)*.45+1.8));
+        b.spin+=direction*(1+Math.random()*1.5);
+      }
       b.cool=.16;
       block.hp=Math.max(0,block.hp-pick[3]);hp--;depth=Math.max(depth,y+1);
       if(!block.hp)score+=ores[block.kind][3];
@@ -163,9 +175,10 @@
     for(const f of faces.sort((a,b)=>a.z-b.z)){
       ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();
       ctx.fillStyle=f.color;ctx.fill();
-      if(materials[f.tex]){
+      const texture=pickTextures[f.tex-5];
+      if(texture){
         ctx.save();ctx.clip();ctx.translate(x,y);ctx.rotate(angle);
-        ctx.globalAlpha=.72;ctx.drawImage(materials[f.tex],-size*.65,-size*.47,size*1.3,size*1.08);ctx.restore();
+        ctx.globalAlpha=.91;ctx.drawImage(texture,-size*.65,-size*.47,size*1.3,size*1.08);ctx.restore();
       }
       ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill();
     }
