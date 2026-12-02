@@ -299,3 +299,124 @@ describe('роли и журналы', () => {
     assert.equal(await ledgerMismatches(), 0);
   });
 });
+
+describe('администраторы без консоли: ADMIN_USERS и admins.txt', () => {
+  test('права получают только аккаунты, существовавшие на момент применения; действие в журнале', async () => {
+    // Динамический импорт: конфиг сервера должен увидеть адрес временной базы (см. harness.ts).
+    const { grantConfiguredAdmins, parseAdminList } = await import('../src/admins.ts');
+    assert.deepEqual(parseAdminList('# админы\n Alice , bob@x.ru\n\nALICE # повтор\r\ncarol'), ['alice', 'bob@x.ru', 'carol']);
+
+    const { player, user } = await registered('owner');
+    const { user: boss } = await admin();
+    const appliedAt = new Date();
+    // Зарегистрировался после того, как список применён, — прав не получит.
+    const late = new Player();
+    await late.post('/auth/register', { username: 'later-one', email: 'later-one@example.com', password: 'correct-horse' });
+
+    const result = await grantConfiguredAdmins(
+      pool,
+      [` ${user.username.toUpperCase()} `, boss.email, 'nobody-yet', 'later-one'],
+      appliedAt,
+      'Тест',
+    );
+    assert.deepEqual(result, { granted: [user.username], already: [boss.username], tooNew: ['later-one'], missing: ['nobody-yet'] });
+    assert.equal((await player.get('/admin/stats')).status, 200, 'права действуют сразу, без повторного входа');
+    assert.equal((await late.get('/admin/stats')).status, 403);
+
+    const { rows } = await pool.query(`SELECT admin_id, action, reason, details FROM admin_actions WHERE target_user_id = $1`, [
+      user.id,
+    ]);
+    assert.deepEqual(rows, [{ admin_id: null, action: 'role_change', reason: 'Тест', details: { from: 'user', to: 'admin' } }]);
+
+    // Повторное применение ничего не меняет и не пишет в журнал второй раз.
+    const again = await grantConfiguredAdmins(pool, [user.username], new Date(), 'Тест');
+    assert.deepEqual(again, { granted: [], already: [user.username], tooNew: [], missing: [] });
+  });
+
+  test('admins.txt: файл применяется без перезапуска, итог — в admins-status.txt', async () => {
+    const { mkdtemp, readFile, writeFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const path = await import('node:path');
+    const { watchAdminsFile } = await import('../src/admins.ts');
+    const dir = await mkdtemp(path.join(tmpdir(), 'scrumdrop-admins-'));
+    const file = path.join(dir, 'admins.txt');
+    const logs: string[] = [];
+    const stop = watchAdminsFile(file, 50, (line) => logs.push(line));
+    try {
+      const { player, user } = await registered('fileowner');
+      assert.equal((await player.get('/admin/stats')).status, 403);
+      await writeFile(file, `# администраторы\n${user.username}\nghost-user\n`);
+      for (let i = 0; i < 60 && (await player.get('/admin/stats')).status !== 200; i++) await new Promise((r) => setTimeout(r, 50));
+      assert.equal((await player.get('/admin/stats')).status, 200);
+      const status = await readFile(path.join(dir, 'admins-status.txt'), 'utf8');
+      assert.match(status, new RegExp(`выданы — ${user.username}`));
+      assert.match(status, /не найдены — ghost-user/);
+      assert.ok(logs.some((line) => line.includes(user.username)));
+    } finally {
+      stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('администратор из секретов ADMIN_USERNAME, ADMIN_EMAIL, ADMIN_PASSWORD', () => {
+  test('создаёт администратора, повторный старт ничего не меняет, вход — с паролем из секрета', async () => {
+    const { ensureSecretAdmin, parseSecretAdmin } = await import('../src/admins.ts');
+    const secret = parseSecretAdmin({ username: 'SecretBoss', email: 'Secret.Boss@Example.com', password: 'secret-horse-1' });
+    assert.equal(secret.email, 'secret.boss@example.com');
+
+    assert.deepEqual(await ensureSecretAdmin(secret), { status: 'created', username: 'SecretBoss' });
+    assert.deepEqual(await ensureSecretAdmin(secret), { status: 'exists', username: 'SecretBoss', passwordUpdated: false });
+
+    const boss = new Player();
+    const login = await boss.post('/auth/login', { login: 'secretboss', password: 'secret-horse-1' });
+    assert.equal(login.status, 200, JSON.stringify(login.data));
+    assert.equal(login.data.user.role, 'admin');
+    assert.equal((await boss.get('/admin/stats')).status, 200);
+
+    const { rows } = await pool.query(
+      `SELECT a.admin_id, a.action, a.details FROM admin_actions a JOIN users u ON u.id = a.target_user_id
+        WHERE u.username = 'SecretBoss'`,
+    );
+    assert.deepEqual(rows, [{ admin_id: null, action: 'role_change', details: { from: null, to: 'admin', created: true } }]);
+    assert.equal(await ledgerMismatches(), 0);
+  });
+
+  test('новый ADMIN_PASSWORD заменяет пароль и закрывает прежние входы', async () => {
+    const { ensureSecretAdmin } = await import('../src/admins.ts');
+    const secret = { username: 'rotating-boss', email: 'rotating-boss@example.com', password: 'first-password' };
+    await ensureSecretAdmin(secret);
+    const boss = new Player();
+    assert.equal((await boss.post('/auth/login', { login: secret.username, password: 'first-password' })).status, 200);
+
+    const rotated = await ensureSecretAdmin({ ...secret, password: 'second-password' });
+    assert.deepEqual(rotated, { status: 'exists', username: 'rotating-boss', passwordUpdated: true });
+    assert.equal((await boss.get('/admin/stats')).status, 401, 'старая сессия закрыта');
+    assert.equal((await new Player().post('/auth/login', { login: secret.username, password: 'first-password' })).status, 401);
+    assert.equal((await new Player().post('/auth/login', { login: secret.username, password: 'second-password' })).status, 200);
+  });
+
+  test('логин или почта, занятые обычным игроком, прав не дают', async () => {
+    const { ensureSecretAdmin } = await import('../src/admins.ts');
+    const { player, user } = await registered('squatter');
+    const { user: other } = await registered('other');
+
+    const byName = await ensureSecretAdmin({ username: user.username, email: 'fresh-mail@example.com', password: 'whatever-123' });
+    assert.deepEqual(byName, { status: 'taken', username: user.username });
+    const byMail = await ensureSecretAdmin({ username: 'fresh-login', email: user.email, password: 'whatever-123' });
+    assert.deepEqual(byMail, { status: 'taken', username: user.username });
+    const mixed = await ensureSecretAdmin({ username: user.username, email: other.email, password: 'whatever-123' });
+    assert.equal(mixed.status, 'conflict');
+
+    assert.equal((await player.get('/admin/stats')).status, 403);
+    assert.equal((await new Player().post('/auth/login', { login: user.username, password: 'whatever-123' })).status, 401);
+  });
+
+  test('неполные или некорректные секреты — понятная ошибка без пароля в тексте', async () => {
+    const { parseSecretAdmin } = await import('../src/admins.ts');
+    assert.throws(() => parseSecretAdmin({ username: 'boss', email: '', password: '' }), /ADMIN_EMAIL, ADMIN_PASSWORD/);
+    assert.throws(() => parseSecretAdmin({ username: 'boss', email: 'boss@example.com', password: 'short' }), /ADMIN_PASSWORD: Пароль/);
+    assert.throws(() => parseSecretAdmin({ username: 'b', email: 'boss@example.com', password: 'long-enough' }), /ADMIN_USERNAME/);
+    assert.throws(() => parseSecretAdmin({ username: 'boss', email: 'not-mail', password: 'long-enough' }), /ADMIN_EMAIL/);
+  });
+});

@@ -3,6 +3,7 @@ import { startRocketClock } from './casino/rocket-room.ts';
 import { config } from './config.ts';
 import { pool } from './db.ts';
 import { runMigrations } from './migrate.ts';
+import { applyAdminUsersSetting, applySecretAdminSetting, watchAdminsFile } from './admins.ts';
 import { startPokerRoomsClock } from './poker/rooms-service.ts';
 import { closeRedis } from './redis.ts';
 import { invalidateCasesCache } from './routes/cases.ts';
@@ -51,6 +52,13 @@ try {
 // Сиды изменились — старый кэш каталога больше не актуален.
 await invalidateCasesCache();
 
+// Администраторы без консоли: секреты ADMIN_USERNAME/ADMIN_EMAIL/ADMIN_PASSWORD (создать аккаунт),
+// ADMIN_USERS (выдать права при старте) и файл ADMINS_FILE (следим за ним).
+// Итог — в лог, чтобы было видно, что настройка дошла.
+await applySecretAdminSetting();
+await applyAdminUsersSetting();
+const stopAdminsWatch = watchAdminsFile();
+
 const server = createApp().listen(config.port, config.host, () => {
   console.log(`ScrumDrop запущен: http://localhost:${config.port}`);
   if (config.demoTopUp) console.log('Демо-пополнение монет включено (DEMO_TOP_UP=true).');
@@ -64,6 +72,7 @@ function shutdown() {
   stopping = true;
   stopRocketClock();
   stopPokerRoomsClock();
+  stopAdminsWatch();
   console.log('Останавливаю сервер…');
   server.close(async () => {
     await closeRedis();

@@ -70,6 +70,17 @@ export const config = {
     .map((origin) => origin.trim().replace(/\/$/, ''))
     .filter(Boolean),
   trustProxy: int('TRUST_PROXY', 0, 0, 10),
+  // Администратор из секретов: при старте сервера создаётся аккаунт с этими логином, почтой и паролем.
+  adminUsername: str('ADMIN_USERNAME', ''),
+  adminEmail: str('ADMIN_EMAIL', ''),
+  adminPassword: str('ADMIN_PASSWORD', ''),
+  // Логины или почты через запятую: при старте сервера эти аккаунты становятся администраторами.
+  adminUsers: str('ADMIN_USERS', '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean),
+  // Файл со списком администраторов (по логину или почте на строку); применяется без перезапуска.
+  adminsFile: str('ADMINS_FILE', ''),
 
   frontendDir: path.resolve(repoRoot, str('FRONTEND_DIR', 'frontend')),
   migrationsDir: path.join(repoRoot, 'db', 'migrations'),

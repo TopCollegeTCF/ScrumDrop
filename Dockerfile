@@ -13,6 +13,9 @@ COPY server/src ./src
 COPY frontend /app/frontend
 COPY db /app/db
 
+# Папка для тома данных (admins.txt): владелец — пользователь, от имени которого работает сервер.
+RUN mkdir -p /data && chown node:node /data
+
 USER node
 EXPOSE 3000
 CMD ["node", "src/index.ts"]
