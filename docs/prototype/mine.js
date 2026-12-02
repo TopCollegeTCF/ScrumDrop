@@ -9,7 +9,7 @@
   ];
   const ores = [
     ['#674536','#997052',1,1], ['#414351','#767886',2,5],
-    ['#45404c','#e8a541',4,18], ['#3d374f','#c77afb',6,42], ['#283e48','#69eedb',9,95]
+    ['#45404c','#e8a541',4,18], ['#3d374f','#c77afb',6,42], ['#283e48','#69eedb',9,95], ['#20182c','#9468b2',14,180]
   ];
   const rows = new Map(), dust = [];
   let phase='idle', pick=picks[0], hp=0, score=0, depth=0, camera=0, body;
@@ -33,11 +33,13 @@
     atlas.src=url;
   }
   loadAtlas('mine-materials.jpg',4,3,materials);
+  const specialTiles=[];
+  loadAtlas('mine-specials.png',3,1,specialTiles);
   const bladeMaterials = [5, 1, 7, 8, 9, 10];
   function rowAt(y) {
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
       const r=Math.random(), richness=1-Math.exp(-y/18);
-      const kind=y===0?0:r<.10*richness?4:r<.31*richness?3:r<.66*richness?2:r<.78?1:0;
+      const kind=y===0?0:y>=8 && r<.035*richness?5:r<.10*richness?4:r<.31*richness?3:r<.66*richness?2:r<.78?1:0;
       const bonus=y>0 ? Math.random() : 1;
       const special=bonus<.025 ? 'tnt' : bonus<.04 ? 'bench' : null;
       return {kind,special,hp:special ? 1 : ores[kind][2]};
@@ -243,30 +245,6 @@
       ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill();
     }
   }
-  function drawSpecial(type,sx,sy){
-    ctx.save();ctx.translate(sx,sy);ctx.scale(unit/16,unit/16);
-    const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
-    if(type==='tnt'){
-      rect(.25,.25,15.5,15.5,'#822d29');
-      for(const x of [1,6,11]){
-        rect(x,1,4,14,'#dc4933');rect(x,2,1,12,'#fc7850');
-      }
-      rect(0,5,16,6,'#ebd3ac');
-      // Три буквы на пиксельной перевязи.
-      ['111010111','010111010','010111010','010101010'].forEach((line,y)=>{
-        [...line].forEach((v,x)=>{if(v==='1')rect(3+x,6+y,1,1,'#36242a')});
-      });
-    }else{
-      rect(.25,.25,15.5,15.5,'#553624');
-      if(materials[5])ctx.drawImage(materials[5],1,1,14,14);
-      rect(1,1,14,6,'#c38b50');
-      for(const x of [4,8,12])rect(x,1,1,6,'#80552f');
-      rect(1,3,14,1,'#80552f');rect(0,7,16,2,'#483025');
-      rect(2,9,2,6,'#9b683c');rect(12,9,2,6,'#9b683c');
-      rect(7,10,1,4,'#ead2a1');rect(6,9,4,2,'#a5bac1');
-    }
-    ctx.restore();
-  }
   function render() {
     if(!unit)return;
     const top=2-camera, count=Math.ceil(height/unit-top);
@@ -279,13 +257,13 @@
     for(let y=Math.max(0,Math.floor(camera)-2);y<count;y++)rowAt(y).forEach((b,x)=>{
       if(!b.hp)return;
       const [base,ore,max]=ores[b.kind], sx=x*unit,sy=(y+top)*unit;
-      if(b.special){drawSpecial(b.special,sx,sy);return}
-      ctx.fillStyle=base;ctx.fillRect(sx+1,sy+1,unit-2,unit-2);
-      if(materials[b.kind]) {
-        ctx.drawImage(materials[b.kind],sx+1,sy+1,unit-2,unit-2);
+      ctx.fillStyle=b.special==='tnt'?'#ca4737':b.special==='bench'?'#a77144':base;ctx.fillRect(sx+1,sy+1,unit-2,unit-2);
+      const texture=b.special==='tnt'?specialTiles[0]:b.special==='bench'?specialTiles[1]:b.kind===5?specialTiles[2]:materials[b.kind];
+      if(texture) {
+        ctx.drawImage(texture,sx+1,sy+1,unit-2,unit-2);
       }
       ctx.fillStyle='#ffffff20';ctx.fillRect(sx+1,sy+1,unit-2,unit*.05);
-      if(b.hp<max){ctx.strokeStyle='#15101a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx+.3*unit,sy);ctx.lineTo(sx+.56*unit,sy+.35*unit);ctx.lineTo(sx+.42*unit,sy+.54*unit);ctx.stroke()}
+      if(!b.special && b.hp<max){ctx.strokeStyle='#15101a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx+.3*unit,sy);ctx.lineTo(sx+.56*unit,sy+.35*unit);ctx.lineTo(sx+.42*unit,sy+.54*unit);ctx.stroke()}
     });
     for(const d of dust){ctx.fillStyle=d.color;ctx.fillRect(d.x*unit,(d.y+top)*unit,unit*.07,unit*.07)}
     if(phase==='roll')drawReel();
