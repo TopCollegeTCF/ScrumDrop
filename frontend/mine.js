@@ -176,17 +176,24 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=
 
     }
   }
-  const heart=new Path2D('M0 1H1V0H3V1H4V0H6V1H7V4H6V5H5V6H4V7H3V6H2V5H1V4H0Z');
+  // Контур и полосы цвета повторяют верхний индикатор #pick-health.
+  const heart=new Path2D('M0 15H15V0H38V15H62V0H85V15H100V50H85V65H70V80H58V95H42V80H30V65H15V50H0Z');
   function drawHearts(tool,top){
-    const scale=Math.min(1.6,unit/55);
-    const x=Math.max(1,Math.min(width-40*scale,tool.x*unit-19.5*scale));
-    const y=Math.max(22,(tool.y+top-.72)*unit-7*scale);
-    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+    const size=Math.min(12,unit*.15);
+    const gap=size/6, barWidth=5*size+4*gap;
+    const x=Math.max(1,Math.min(width-barWidth-1,tool.x*unit-barWidth/2));
+    const y=Math.max(22,(tool.y+top-.72)*unit-size);
+    ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/100,size/100);
     const fill=5*tool.hp/tool.pick[2];
     for(let i=0;i<5;i++){
-      ctx.fillStyle='#452937';ctx.strokeStyle='#150c18';ctx.stroke(heart);ctx.fill(heart);
-      ctx.save();ctx.clip(heart);ctx.fillStyle='#ff546c';
-      ctx.fillRect(0,0,7*Math.max(0,Math.min(1,fill-i)),7);ctx.restore();ctx.translate(8,0);
+      ctx.fillStyle='#392831';ctx.shadowColor='#110910';ctx.shadowOffsetY=1;ctx.shadowBlur=1;
+      ctx.fill(heart);ctx.shadowColor='transparent';
+      ctx.save();ctx.clip(heart);
+      const filledWidth=100*Math.max(0,Math.min(1,fill-i));
+      ctx.fillStyle='#ff939e';ctx.fillRect(0,0,filledWidth,24);
+      ctx.fillStyle='#fb4a64';ctx.fillRect(0,24,filledWidth,34);
+      ctx.fillStyle='#b51f46';ctx.fillRect(0,58,filledWidth,42);
+      ctx.restore();ctx.translate(100*(1+gap/size),0);
     }
     ctx.restore();
   }
