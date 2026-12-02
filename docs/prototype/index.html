@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=center-layout"><link rel="stylesheet" href="mine.css?v=reels-hp"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=center-layout"><link rel="stylesheet" href="mine.css?v=reels-hp"><link rel="stylesheet" href="flight.css"></head>
 <body>
 <header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
 <a href="#catalog"><span aria-hidden="true">▣</span> Кейсы</a>
@@ -19,6 +19,12 @@
 <div class="shaft-console"><label class="aim"><input id="mine-aim" aria-label="Место броска" type="range" min="0.5" max="7.5" step="0.01" value="3.5"><span class="aim-hand" aria-hidden="true">🖐️</span></label>
 <div class="shaft-stats"><span>Глубина <b id="mine-depth">0 / 25 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
 <p id="mine-status" role="status">Кирка готова к броску.</p></div></div>
+</article>
+<article class="account-card flight" id="flight">
+<div class="flight-head"><h2>Самолёт «Вираж»</h2><button class="cta cta-green" type="button" id="flight-start">Начать полёт</button></div>
+<p id="flight-help">Удерживай пробел, ↑ или палец на поле, чтобы поднять нос. Отпусти, чтобы разогнаться в снижении. Пролетай сквозь кольца ×2, ×3 и ×5: они подбрасывают самолёт и умножают очки за пройденный путь.</p>
+<div class="flight-stage"><canvas id="flight-sky" tabindex="0" aria-label="Полёт над горами" aria-describedby="flight-help"></canvas><div class="flight-hud"><span id="flight-distance">0 м</span><strong id="flight-score">0 очков</strong></div></div>
+<p id="flight-status" role="status">Полоса свободна.</p>
 </article>
 <article class="account-card activity-card"><h2>Тест реакции</h2>
 <p id="reaction-status" role="status">Нажми «Начать» и дождись зелёного сигнала.</p>
@@ -53,4 +59,4 @@
 <p>Демо: привязка карты и пополнение появятся позже.</p>
 <button type="button" class="cta" disabled>Привязать карту</button>
 </dialog>
-<script src="cases.js?v=mine-wallet"></script><script type="module" src="mine.js?v=reel-clock"></script></body></html>
+<script src="cases.js?v=mine-wallet"></script><script type="module" src="mine.js?v=reel-clock"></script><script type="module" src="flight.js"></script></body></html>
