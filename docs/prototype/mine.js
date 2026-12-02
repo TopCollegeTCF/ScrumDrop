@@ -17,7 +17,6 @@
   let best=Number(localStorage.getItem('scrumdrop-shaft-best-v1')) || 0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const materials = [];
-  const pickTextures = [];
   function loadAtlas(url, columns, rows, target) {
     const atlas = new Image();
     atlas.onload = () => {
@@ -34,7 +33,7 @@
     atlas.src=url;
   }
   loadAtlas('mine-materials.jpg',4,3,materials);
-  loadAtlas('pick-pixels.png',3,2,pickTextures);
+  const bladeMaterials = [5, 1, 7, 8, 9, 10];
   function rowAt(y) {
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
       const r=Math.random(), richness=1-Math.exp(-y/18);
@@ -165,12 +164,13 @@
   }
   // Выдавливаем силуэты головы, рукояти и обмотки в объёмные детали.
   const sprite = document.createElement('canvas');
-  sprite.width = sprite.height = 36;
+  const spriteUnit = 64; // Плотность пикселей такая же, как у одного блока.
+  sprite.width = sprite.height = spriteUnit * 1.5;
   const spriteCtx = sprite.getContext('2d');
   spriteCtx.imageSmoothingEnabled = false;
   function drawPick(x,y,size,angle,twist,model=pick) {
-    spriteCtx.clearRect(0,0,36,36);
-    paintPick(spriteCtx,18,18,24,angle,twist,model);
+    spriteCtx.clearRect(0,0,sprite.width,sprite.height);
+    paintPick(spriteCtx,sprite.width/2,sprite.height/2,spriteUnit,angle,twist,model);
     ctx.drawImage(sprite,x-size*.75,y-size*.75,size*1.5,size*1.5);
   }
   function paintPick(ctx,x,y,size,angle,twist,model) {
@@ -198,18 +198,20 @@
       prism(rect(-.075,t,.075,t+.05),.16,'#493031');
     }
     layer=1;
-    prism(blade,.23,model[1],5+picks.indexOf(model));
+    prism(blade,.23,model[1],bladeMaterials[picks.indexOf(model)]);
     layer=2;
-    prism(rect(-.085,-.33,.085,-.19),.04,model[1],5+picks.indexOf(model),.108);
+    prism(rect(-.085,-.33,.085,-.19),.04,model[1],bladeMaterials[picks.indexOf(model)],.108);
     layer=3;
     prism(rect(-.026,-.289,.026,-.245),.018,'#d3c4a4',null,.14);
     for(const f of faces.sort((a,b)=>a.layer-b.layer || a.z-b.z)){
       ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();
       ctx.fillStyle=f.color;ctx.fill();
-      const texture=pickTextures[f.tex-5];
+      const texture=materials[f.tex];
       if(texture){
         ctx.save();ctx.clip();ctx.translate(x,y);ctx.rotate(angle);
-        ctx.drawImage(texture,-size*.65,-size*.47,size*1.3,size*1.08);ctx.restore();
+        ctx.transform(Math.cos(twist),Math.sin(twist)*.225,0,.974,0,0);
+        ctx.scale(size/64,size/64);ctx.fillStyle=ctx.createPattern(texture,'repeat');
+        ctx.fillRect(-64,-64,128,128);ctx.restore();
       }
       ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill();
     }
