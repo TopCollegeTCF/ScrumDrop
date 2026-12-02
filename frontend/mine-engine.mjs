@@ -8,30 +8,34 @@ export const ores = [
     ['#674536','#997052',1,1], ['#414351','#767886',2,5],
     ['#45404c','#e8a541',4,18], ['#3d374f','#c77afb',6,42], ['#283e48','#69eedb',9,95], ['#20182c','#9468b2',14,180]
   ];
-export const chestRow=24; // Последний из 25 рядов занимает сокровищница.
+export const throwCost=count=>500*(2**count-1);
+export const mineDepth=count=>25*count;
 const multipliers=[2,3,4,5,6,7,8,10];
 export const blade = [[-.62,-.06],[-.52,-.23],[-.32,-.35],[-.12,-.40],[.12,-.40],[.32,-.35],[.52,-.23],[.62,-.06],[.40,-.18],[.18,-.23],[-.18,-.23],[-.40,-.18]];
 export const shaft = [[-.065,-.31],[.065,-.31],[.065,.54],[.045,.58],[-.045,.58],[-.065,.54]];
 const contacts = [...blade,...shaft];
 
-export function createRound(seed, aim) {
+export function createRound(seed, aim, count=1) {
+  const chestRow=mineDepth(count)-1;
   function random() {
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
     return seed/4294967296;
   }
   const rows=new Map(), dust=[];
-  const body={x:aim,y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
-  let pick, hp, opened=-1, score=0, depth=0, done=false, status='Бросок!', steps=0;
+  let opened=-1, score=0, depth=0, done=false, status='Бросок!', steps=0;
   const chests=multipliers.slice();
   for(let i=chests.length-1;i>0;i--){
     const j=Math.floor(random()*(i+1));
     [chests[i],chests[j]]=[chests[j],chests[i]];
   }
   let weight=random()*100;
-  pick=picks.find(model=>(weight-=model[4])<0)||picks.at(-1);
+  const material=picks.find(model=>(weight-=model[4])<0)||picks.at(-1);
 
-  hp=pick[2];
-  body.vx=(random()-.5)*2;body.spin=(random()>.5?1:-1)*3.2;
+  const start=Math.min(7.5-(count-1),Math.max(.5,aim-(count-1)/2));
+  const tools=Array.from({length:count},(_,i)=>({
+    x:start+i,y:-1.45,vx:(random()-.5)*2,vy:0,angle:-.45,spin:(random()>.5?1:-1)*3.2,cool:0,
+    pick:material,hp:material[2]
+  }));
   for(let y=0;y<chestRow;y++)rowAt(y);
   function finish(message){done=true;status=message}
   function rowAt(y) {
@@ -101,8 +105,7 @@ export function createRound(seed, aim) {
     }
     status='Динамит взорвался!';
   }
-  function physics(dt) {
-    const b=body;
+  function physics(b,dt) {
     const oldX=b.x, oldY=b.y, oldAngle=b.angle;
     b.vy=Math.min(13,b.vy+17*dt); b.spin*=Math.exp(-.32*dt);
     b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.spin*dt;b.cool-=dt;
@@ -131,7 +134,7 @@ export function createRound(seed, aim) {
       if(!face)continue;
       const [overlap,nx,ny]=face;
       const strikes=b.cool<=0;
-      const breaks=strikes && block.hp<=pick[3];
+      const breaks=strikes && block.hp<=b.pick[3];
       if(breaks){
         b.vx*=.86;b.vy*=.74;b.spin*=.87;
       }else{
@@ -146,37 +149,44 @@ export function createRound(seed, aim) {
         b.spin+=direction*(1+random()*1.5);
       }
       b.cool=.16;
-      hp--;depth=Math.max(depth,y+1);
+      b.hp--;depth=Math.max(depth,y+1);
       if(block.special==='tnt')explode(col,y);
       else if(block.special==='bench'){
         block.hp=0;
-        pick=picks[Math.min(picks.indexOf(pick)+1,picks.length-1)];
-        hp=pick[2];
-        status='Верстак! '+pick[0]+' кирка · прочность восстановлена.';
+        b.pick=picks[Math.min(picks.indexOf(b.pick)+1,picks.length-1)];
+        b.hp=b.pick[2];
+        status='Верстак! '+b.pick[0]+' кирка · прочность восстановлена.';
       }else{
-        block.hp=Math.max(0,block.hp-pick[3]);
+        block.hp=Math.max(0,block.hp-b.pick[3]);
         if(!block.hp)score+=ores[block.kind][3];
       }
       for(let i=0;i<6;i++)dust.push({x:px,y:py,vx:(random()-.5)*3,vy:-random()*3,life:.36,color:ores[block.kind][1]});
-      if(!hp)finish('Кирка сломалась.');break;
+      break;
     }
 
+  }
+  function updateDust(dt){
     for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=9*dt;if(d.life<=0)dust.splice(i,1)}
   }
 
   return {
-    body, dust, chests, rowAt,
-    get pick(){return pick}, get hp(){return hp}, get opened(){return opened},
+    tools, material, chestRow, dust, chests, rowAt,
+    get opened(){return opened},
     get score(){return score}, get depth(){return depth}, get done(){return done}, get status(){return status},
     step(){
       if(done)return;
-      physics(1/120);
+      for(const tool of tools){
+        if(tool.hp)physics(tool,1/120);
+        if(done)break;
+      }
+      updateDust(1/120);
+      if(!done && tools.every(tool=>!tool.hp))finish(count===1?'Кирка сломалась.':'Все кирки сломались.');
       if(++steps>=21600 && !done)finish('Бросок завершён.');
     }
   };
 }
-export function simulateMine(seed,aim){
-  const round=createRound(seed,aim);
+export function simulateMine(seed,aim,count=1){
+  const round=createRound(seed,aim,count);
   while(!round.done)round.step();
   return round.score;
 }

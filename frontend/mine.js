@@ -1,8 +1,18 @@
-import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
+import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs';
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
   let round=createRound(0,3.5), phase='idle', camera=0, payout=0, pending=null;
+  const countInput=el('mine-count');
+  function preview(){
+    round=createRound(0,Number(el('mine-aim').value),Number(countInput.value));
+    camera=0;phase='idle';
+    updatePrice();updateHud();render();
+  }
+  function updatePrice(){
+    el('mine-start').textContent='Бросить · '+throwCost(Number(countInput.value)).toLocaleString('ru-RU')+' монет';
+  }
+  countInput.onchange=preview;
   const app=window.ScrumDrop;
   let width, height, unit, request, previous, accumulator=0, roll=0;
   let best=Number(localStorage.getItem('scrumdrop-shaft-best-v1')) || 0;
@@ -37,16 +47,18 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
     return heart;
   });
   function updateHud() {
-    const {pick,hp,score,depth}=round;
-    el('mine-tool').textContent=phase==='roll'?'Выбор кирки':pick[0]+' кирка';
+    const {tools,score,depth,chestRow}=round;
+    const hp=tools.reduce((sum,t)=>sum+t.hp,0);
+    const maxHp=tools.reduce((sum,t)=>sum+t.pick[2],0);
+    el('mine-tool').textContent=phase==='roll'?'Выбор кирки':tools.length===1?tools[0].pick[0]+' кирка':'Кирки: '+tools.filter(t=>t.hp).length+' / '+tools.length;
     el('mine-score').textContent=phase==='done'?payout:score;
     el('mine-depth').textContent=depth+' / '+(chestRow+1)+' м';
     el('mine-best').textContent=best;
-    el('mine-hp').textContent=hp+' / '+pick[2]+' HP';
-    healthMeter.setAttribute('aria-valuemax',pick[2]);
+    el('mine-hp').textContent=hp+' / '+maxHp+' HP';
+    healthMeter.setAttribute('aria-valuemax',maxHp);
     healthMeter.setAttribute('aria-valuenow',hp);
     hearts.forEach((heart,i)=>{
-      const fill=Math.max(0,Math.min(1,hp/pick[2]*hearts.length-i));
+      const fill=Math.max(0,Math.min(1,hp/maxHp*hearts.length-i));
       heart.style.setProperty('--fill',fill*100+'%');
     });
   }
@@ -65,7 +77,7 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
   function finish(){
     phase='done';best=Math.max(best,payout);localStorage.setItem('scrumdrop-shaft-best-v1',best);
     el('mine-status').textContent=round.status+' Начислено монет: '+payout+'.';
-    el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё · 500 монет';el('mine-aim').disabled=false;
+    el('mine-start').disabled=false;countInput.disabled=false;updatePrice();el('mine-aim').disabled=false;
     updateHud();scheduleAuto();
   }
   // Выдавливаем силуэты головы, рукояти и обмотки в объёмные детали.
@@ -74,7 +86,7 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
   sprite.width = sprite.height = spriteUnit * 1.5;
   const spriteCtx = sprite.getContext('2d');
   spriteCtx.imageSmoothingEnabled = false;
-  function drawPick(x,y,size,angle,twist,model=round.pick) {
+  function drawPick(x,y,size,angle,twist,model=round.material) {
     spriteCtx.clearRect(0,0,sprite.width,sprite.height);
     paintPick(spriteCtx,sprite.width/2,sprite.height/2,spriteUnit,angle,twist,model);
     ctx.drawImage(sprite,x-size*.75,y-size*.75,size*1.5,size*1.5);
@@ -124,7 +136,7 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
   }
   function render() {
     if(!unit)return;
-    const {body,opened,rowAt,chests,dust}=round;
+    const {tools,chestRow,opened,rowAt,chests,dust}=round;
     const top=2-camera, count=Math.ceil(height/unit-top);
     ctx.fillStyle='#100c19';ctx.fillRect(0,0,width,height);
     ctx.imageSmoothingEnabled=false;
@@ -158,7 +170,9 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
     }
     for(const d of dust){ctx.fillStyle=d.color;ctx.fillRect(d.x*unit,(d.y+top)*unit,unit*.07,unit*.07)}
     if(phase==='roll')drawReel();
-    else if(phase!=='done')drawPick(body.x*unit,(body.y+top)*unit,unit*1.04,body.angle,.42+.38*Math.sin(body.angle));
+    else if(phase!=='done'){
+      for(const tool of tools)if(tool.hp)drawPick(tool.x*unit,(tool.y+top)*unit,unit*1.04,tool.angle,.42+.38*Math.sin(tool.angle),tool.pick);
+    }
   }
   let targetSlot=0;
   function drawReel() {
@@ -189,7 +203,7 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
     ctx.moveTo(width/2-6,mid-53);ctx.lineTo(width/2+6,mid-53);
     ctx.lineTo(width/2,mid-44);ctx.fill();
     ctx.fillStyle='#adf165';ctx.font='600 14px system-ui';
-    if(t===1)ctx.fillText(round.pick[2]+' HP',width/2,mid+70);
+    if(t===1)ctx.fillText(round.material[2]+' HP',width/2,mid+70);
     ctx.restore();
   }
   function launch(){
@@ -197,9 +211,9 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
   }
   function physics(dt){
     round.step();
-    camera+=(Math.max(0,round.body.y-1.6)-camera)*(1-Math.exp(-7*dt));
+    camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-1.6))-camera)*(1-Math.exp(-7*dt));
     if(round.done){
-      if(round.opened>=0)camera=chestRow+2-height/unit*.48;
+      if(round.opened>=0)camera=round.chestRow+2-height/unit*.48;
       finish();
     }else if(round.status!==el('mine-status').textContent)el('mine-status').textContent=round.status;
   }
@@ -223,23 +237,23 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
     phase='paying';
     if(!app.user){phase=before;autoThrow.checked=false;app.openLogin('#games');return}
     const userId=app.user.id;
-    if(!pending || pending.userId!==userId)pending={userId,aim:Number(el('mine-aim').value),requestId:app.uuid()};
-    el('mine-start').disabled=true;el('mine-aim').disabled=true;
+    if(!pending || pending.userId!==userId)pending={userId,count:Number(countInput.value),aim:Number(el('mine-aim').value),requestId:app.uuid()};
+    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;
     try{
-      const data=await app.api('/minedrop/throw',{method:'POST',body:{aim:pending.aim,requestId:pending.requestId}});
+      const data=await app.api('/minedrop/throw',{method:'POST',body:{aim:pending.aim,count:pending.count,requestId:pending.requestId}});
       pending=null;
       if(app.user?.id!==userId)throw new Error('Аккаунт изменился.');
       app.setBalance(data.balance);
-      round=createRound(data.seed,data.aim);payout=data.payout;
+      round=createRound(data.seed,data.aim,data.count??1);payout=data.payout;
     }catch(error){
       if(error.status>0 && error.status<500)pending=null;
       phase=before;autoThrow.checked=false;el('mine-status').textContent=error.message;
-      el('mine-start').disabled=false;el('mine-aim').disabled=false;return;
+      countInput.disabled=Boolean(pending);el('mine-start').disabled=false;el('mine-aim').disabled=Boolean(pending);return;
     }
     camera=roll=accumulator=0;phase='roll';
-    targetSlot=2*picks.length+picks.indexOf(round.pick);
+    targetSlot=2*picks.length+picks.indexOf(round.material);
     el('mine-tool').textContent='Выбор кирки';
-    el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
+    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
   };
   el('mine-start').onclick=startThrow;
   canvas.onclick=event=>{
@@ -253,7 +267,7 @@ import {createRound,picks,ores,chestRow,blade,shaft} from './mine-engine.mjs';
     const aim=el('mine-aim');
     aim.parentElement.style.setProperty('--fraction',(Number(aim.value)-.5)/7);
     if(phase==='done'){phase='idle';camera=0;}
-    if(phase==='idle'){round.body.x=Number(aim.value);render();}
+    if(phase==='idle')preview();
   }
   el('mine-aim').oninput=alignHand;
   new ResizeObserver(()=>{width=canvas.clientWidth;height=canvas.clientHeight;if(!width)return;unit=width/8;
