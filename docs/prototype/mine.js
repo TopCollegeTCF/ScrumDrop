@@ -25,6 +25,7 @@
       for (let i=0; i<columns*rows; i++) {
         const tile=document.createElement('canvas');
         tile.width=tile.height=64;
+        tile.getContext('2d').imageSmoothingEnabled=false;
         tile.getContext('2d').drawImage(atlas,(i%columns)*w,Math.floor(i/columns)*h,w,h,0,0,64,64);
         target.push(tile);
       }
@@ -33,7 +34,7 @@
     atlas.src=url;
   }
   loadAtlas('mine-materials.jpg',4,3,materials);
-  loadAtlas('pick-forge.jpg',3,2,pickTextures);
+  loadAtlas('pick-pixels.png',3,2,pickTextures);
   function rowAt(y) {
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
       const r=Math.random(), richness=1-Math.exp(-y/18);
@@ -163,7 +164,16 @@
     for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=9*dt;if(d.life<=0)dust.splice(i,1)}
   }
   // Выдавливаем силуэты головы, рукояти и обмотки в объёмные детали.
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 36;
+  const spriteCtx = sprite.getContext('2d');
+  spriteCtx.imageSmoothingEnabled = false;
   function drawPick(x,y,size,angle,twist,model=pick) {
+    spriteCtx.clearRect(0,0,36,36);
+    paintPick(spriteCtx,18,18,24,angle,twist,model);
+    ctx.drawImage(sprite,x-size*.75,y-size*.75,size*1.5,size*1.5);
+  }
+  function paintPick(ctx,x,y,size,angle,twist,model) {
     const faces=[];
     const rect=(l,t,r,b)=>[[l,t],[r,t],[r,b],[l,b]];
     function prism(shape,thickness,color,texture,offset=0){
@@ -195,7 +205,7 @@
       const texture=pickTextures[f.tex-5];
       if(texture){
         ctx.save();ctx.clip();ctx.translate(x,y);ctx.rotate(angle);
-        ctx.globalAlpha=.91;ctx.drawImage(texture,-size*.65,-size*.47,size*1.3,size*1.08);ctx.restore();
+        ctx.drawImage(texture,-size*.65,-size*.47,size*1.3,size*1.08);ctx.restore();
       }
       ctx.fillStyle='rgba(0,0,0,'+f.shade+')';ctx.fill();
     }
