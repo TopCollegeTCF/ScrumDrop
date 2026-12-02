@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=center-layout"><link rel="stylesheet" href="mine.css?v=auto-throw"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=center-layout"><link rel="stylesheet" href="mine.css?v=reels-hp"></head>
 <body>
 <header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
 <a href="#catalog"><span aria-hidden="true">▣</span> Кейсы</a>
@@ -12,8 +12,8 @@
 <section class="wrap activity" id="games" hidden>
 <h1 tabindex="-1">Мини-<span class="matrix">игры</span></h1>
 <article class="account-card mine" id="mine">
-<div class="mine-header"><h2>Шахта «Разлом»</h2><div class="mine-actions"><label class="auto-throw"><input type="checkbox" id="mine-auto"> Автобросок</label><button class="cta cta-green" type="button" id="mine-start">Бросить кирку · 500 монет</button></div></div>
-<p>Нажми на столбец шахты или передвинь руку и нажми «Бросить кирку». Бросок стоит 500 монет. В конце раунда каждое итоговое очко приносит одну монету. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки. Динамит расчищает круг диаметром 4 блока. Верстак повышает редкость кирки на одну ступень и полностью восстанавливает прочность. С глубины 9 м встречается обсидиан — 14 прочности и 180 очков. Чем глубже, тем чаще встречается твёрдая порода. Максимальная глубина шахты — 25 м. На дне стоят восемь сундуков. Первый, которого коснётся кирка, умножит все очки броска (×2–×8 или ×10) и завершит раунд.</p>
+<div class="mine-header"><h2>Шахта «Разлом»</h2><div class="mine-actions"><fieldset id="mine-count"><legend>Кирок в броске</legend><label><input type="radio" name="tool-count" value="1" checked><span>1</span></label><label><input type="radio" name="tool-count" value="2"><span>2</span></label><label><input type="radio" name="tool-count" value="3"><span>3</span></label><label><input type="radio" name="tool-count" value="4"><span>4</span></label><label><input type="radio" name="tool-count" value="5"><span>5</span></label></fieldset><button class="top-up" type="button" id="mine-demo-credit">Тестовые +15 500 монет</button><label class="auto-throw"><input type="checkbox" id="mine-auto"> Автобросок</label><button class="cta cta-green" type="button" id="mine-start">Бросить кирку · 500 монет</button></div></div>
+<p>Нажми на столбец шахты или передвинь руку и нажми «Бросить кирку». Первая кирка стоит 500 монет, каждая следующая вдвое дороже. Все выбранные кирки падают одновременно и добывают очки вместе. В конце раунда каждое итоговое очко приносит одну монету. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки. Динамит расчищает круг диаметром 4 блока. Верстак повышает редкость кирки на одну ступень и полностью восстанавливает прочность. С глубины 9 м встречается обсидиан — 14 прочности и 180 очков. Чем глубже, тем чаще встречается твёрдая порода. Каждая выбранная кирка добавляет 25 м глубины. На дне восемь сундуков: в центре ×2–×3, у краёв ×8–×10. Первый, которого коснётся кирка, умножит все очки броска (×2–×8 или ×10) и завершит раунд.</p>
 <div class="shaft-frame"><div class="shaft-meter"><b id="mine-tool">Кирка</b><span id="mine-hp">— HP</span><span id="pick-health" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-label="Прочность кирки"></span></div>
 <canvas id="shaft" width="480" height="460" aria-label="Шахта шириной восемь блоков"></canvas>
 <div class="shaft-console"><label class="aim"><input id="mine-aim" aria-label="Место броска" type="range" min="0.5" max="7.5" step="0.01" value="3.5"><span class="aim-hand" aria-hidden="true">🖐️</span></label>
@@ -53,4 +53,4 @@
 <p>Демо: привязка карты и пополнение появятся позже.</p>
 <button type="button" class="cta" disabled>Привязать карту</button>
 </dialog>
-<script src="cases.js?v=mine-wallet"></script><script src="mine.js?v=auto-throw"></script></body></html>
+<script src="cases.js?v=mine-wallet"></script><script type="module" src="mine.js?v=pixel-hearts"></script></body></html>

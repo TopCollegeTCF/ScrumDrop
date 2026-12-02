@@ -1,21 +1,19 @@
+import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=reels-hp';
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
-  // Координаты физики измеряются в блоках. Визуальная проекция использует те же оси X и Y.
-  const picks = [
-    ['Деревянная', '#bc8457', 28, 1, 35], ['Каменная', '#a8a2ae', 40, 2, 28],
-    ['Железная', '#c4dbdd', 56, 3, 18], ['Золотая', '#ffce55', 48, 4, 10],
-    ['Алмазная', '#55e4d3', 80, 5, 7], ['Незеритовая', '#ab88bd', 116, 7, 2]
-  ];
-  const ores = [
-    ['#674536','#997052',1,1], ['#414351','#767886',2,5],
-    ['#45404c','#e8a541',4,18], ['#3d374f','#c77afb',6,42], ['#283e48','#69eedb',9,95], ['#20182c','#9468b2',14,180]
-  ];
-  const chestRow=24; // Последний из 25 рядов занимает сокровищница.
-  const multipliers=[2,3,4,5,6,7,8,10];
-  let chests=[], opened=-1;
-  const rows = new Map(), dust = [];
-  let phase='idle', pick=picks[0], hp=0, score=0, depth=0, camera=0, body;
+  let round=createRound(0,3.5), phase='idle', camera=0, payout=0;
+  const countInput=el('mine-count');
+  function preview(){
+    round=createRound(0,Number(el('mine-aim').value),Number(countInput.querySelector(':checked').value));
+    camera=0;phase='idle';
+    updatePrice();updateHud();render();
+  }
+  function updatePrice(){
+    el('mine-start').textContent='Бросить · '+throwCost(Number(countInput.querySelector(':checked').value)).toLocaleString('ru-RU')+' монет';
+  }
+  countInput.onchange=preview;
+  el('mine-demo-credit').onclick=()=>changeMineCoins(15500);
   let width, height, unit, request, previous, accumulator=0, roll=0;
   let best=Number(localStorage.getItem('scrumdrop-shaft-best-v1')) || 0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,16 +39,6 @@
   const specialTiles=[];
   loadAtlas('mine-specials.png',3,1,specialTiles);
   const bladeMaterials = [5, 1, 7, 8, 9, 10];
-  function rowAt(y) {
-    if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
-      const r=Math.random(), richness=y/chestRow;
-      const kind=y===0?0:y>=8 && r<.035*richness?5:r<.10*richness?4:r<.31*richness?3:r<.85*richness?2:r<.78+.22*richness?1:0;
-      const bonus=y>0 ? Math.random() : 1;
-      const special=bonus<.025 ? 'tnt' : bonus<.04 ? 'bench' : null;
-      return {kind,special,hp:special ? 1 : ores[kind][2]};
-    }));
-    return rows.get(y);
-  }
   const healthMeter=el('pick-health');
   const hearts=Array.from({length:10},()=>{
     const heart=document.createElement('i');
@@ -59,19 +47,20 @@
     return heart;
   });
   function updateHud() {
-    el('mine-score').textContent=score;
+    const {tools,score,depth,chestRow}=round;
+    const hp=tools.reduce((sum,t)=>sum+t.hp,0);
+    const maxHp=tools.reduce((sum,t)=>sum+t.pick[2],0);
+    el('mine-tool').textContent=phase==='roll'?'Выбор кирки':tools.length===1?tools[0].pick[0]+' кирка':'Кирки: '+tools.filter(t=>t.hp).length+' / '+tools.length;
+    el('mine-score').textContent=phase==='done'?payout:score;
     el('mine-depth').textContent=depth+' / '+(chestRow+1)+' м';
     el('mine-best').textContent=best;
-    el('mine-hp').textContent=hp+' / '+pick[2]+' HP';
-    healthMeter.setAttribute('aria-valuemax',pick[2]);
+    el('mine-hp').textContent=hp+' / '+maxHp+' HP';
+    healthMeter.setAttribute('aria-valuemax',maxHp);
     healthMeter.setAttribute('aria-valuenow',hp);
     hearts.forEach((heart,i)=>{
-      const fill=Math.max(0,Math.min(1,hp/pick[2]*hearts.length-i));
+      const fill=Math.max(0,Math.min(1,hp/maxHp*hearts.length-i));
       heart.style.setProperty('--fill',fill*100+'%');
     });
-  }
-  function readyBody() {
-    body={x:Number(el('mine-aim').value),y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
   }
   const autoThrow=el('mine-auto');
   let autoTimer;
@@ -85,138 +74,14 @@
     clearTimeout(autoTimer);
     if(autoThrow.checked && (phase==='idle'||phase==='done'))startThrow();
   };
-  async function finish(message) {
-    if(phase!=='fall')return;
-    phase='settling';
-    await changeMineCoins(score);
-    phase='done';best=Math.max(best,score);localStorage.setItem('scrumdrop-shaft-best-v1',best);
-    el('mine-status').textContent=(message || 'Кирка сломалась.')+' Начислено монет: '+score+'.';
-    el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё · 500 монет';el('mine-aim').disabled=false;
+  async function finish(){
+    phase="settling";
+    payout=round.score;
+    await changeMineCoins(payout);
+    phase='done';best=Math.max(best,payout);localStorage.setItem('scrumdrop-shaft-best-v1',best);
+    el('mine-status').textContent=round.status+' Начислено монет: '+payout+'.';
+    el('mine-start').disabled=false;countInput.disabled=false;updatePrice();el('mine-aim').disabled=false;
     updateHud();render();scheduleAuto();
-  }
-  const blade = [[-.62,-.06],[-.52,-.23],[-.32,-.35],[-.12,-.40],[.12,-.40],[.32,-.35],[.52,-.23],[.62,-.06],[.40,-.18],[.18,-.23],[-.18,-.23],[-.40,-.18]];
-  const shaft = [[-.065,-.31],[.065,-.31],[.065,.54],[.045,.58],[-.045,.58],[-.065,.54]];
-  const contacts = [...blade,...shaft];
-  function contactOffset(lx,ly,angle) {
-    const twist=.42+.38*Math.sin(angle);
-    const u=lx*Math.cos(twist), v=ly*.974+lx*Math.sin(twist)*.225;
-    return [1.04*(u*Math.cos(angle)-v*Math.sin(angle)),1.04*(u*Math.sin(angle)+v*Math.cos(angle))];
-  }
-  function solid(x,y) {
-    return y>=0 && y<chestRow && x>=0 && x<8 && rowAt(y)[x].hp>0;
-  }
-  function entryFace(ax,ay,px,py,col,row) {
-    const dx=px-ax, dy=py-ay;
-    let face=null, latest=-1;
-    function enter(time,nx,ny,overlap) {
-      const along=nx ? ay+time*dy-row : ax+time*dx-col;
-      if(along>=-1e-8 && along<=1+1e-8 && time>=0 && time<=1 && time>latest && !solid(col+nx,row+ny)){
-        latest=time;face=[overlap,nx,ny];
-      }
-    }
-    if(dx>0 && ax<=col)enter((col-ax)/dx,-1,0,px-col);
-    if(dx<0 && ax>=col+1)enter((col+1-ax)/dx,1,0,col+1-px);
-    if(dy>0 && ay<=row)enter((row-ay)/dy,0,-1,py-row);
-    if(dy<0 && ay>=row+1)enter((row+1-ay)/dy,0,1,row+1-py);
-    return face;
-  }
-  function rebound(b, rx, ry, nx, ny, restitution) {
-    // Скорость точки контакта с учётом вращения вокруг центра масс.
-    const vx=b.vx-b.spin*ry, vy=b.vy+b.spin*rx;
-    const speed=vx*nx+vy*ny;
-    if(speed>=0)return;
-    const lever=rx*ny-ry*nx, inertia=.17;
-    const impulse=-(1+restitution)*speed/(1+lever*lever/inertia);
-    const tangent=rx*nx+ry*ny;
-    const slip=(-vx*ny+vy*nx)/(1+tangent*tangent/inertia);
-    let friction=Math.max(-impulse*.36,Math.min(impulse*.36,-slip));
-    if(ny===0) {
-      // Продольное трение о стенку может погасить падение, но не обратить его вверх.
-      const vertical=friction*nx;
-      friction=(b.vy>=0 ? Math.max(-b.vy,Math.min(0,vertical)) : Math.min(-b.vy,Math.max(0,vertical)))*nx;
-    }
-    b.vx+=impulse*nx-friction*ny;
-    b.vy+=impulse*ny+friction*nx;
-    b.spin+=(lever*impulse+tangent*friction)/inertia;
-  }
-  function explode(col,row) {
-    // У области чётной ширины центр лежит на пересечении четырёх клеток.
-    const cx=col+(col<4 ? 1 : 0), cy=row+1;
-    for(let y=Math.max(0,cy-2);y<Math.min(cy+2,chestRow);y++) {
-      for(let x=Math.max(0,cx-2);x<Math.min(8,cx+2);x++) {
-        if(Math.hypot(x+.5-cx,y+.5-cy)>2)continue;
-        const block=rowAt(y)[x];
-        if(!block.hp)continue;
-        block.hp=0;
-        if(!block.special)score+=ores[block.kind][3];
-        for(let i=0;i<5;i++)dust.push({x:x+Math.random(),y:y+Math.random(),vx:(x+.5-cx)*3,vy:(y+.5-cy)*3,life:.45,color:i%2?'#ffba52':'#ec6140'});
-      }
-    }
-    el('mine-status').textContent='Динамит взорвался!';
-  }
-  function physics(dt) {
-    const b=body;
-    const oldX=b.x, oldY=b.y, oldAngle=b.angle;
-    b.vy=Math.min(13,b.vy+17*dt); b.spin*=Math.exp(-.32*dt);
-    b.x+=b.vx*dt;b.y+=b.vy*dt;b.angle+=b.spin*dt;b.cool-=dt;
-    for(const [lx,ly] of contacts) {
-      const [rx,ry]=contactOffset(lx,ly,b.angle);
-      const [oldRx,oldRy]=contactOffset(lx,ly,oldAngle);
-      let px=b.x+rx;
-      if(px<.02 || px>7.98){
-        const normal=px<.02?1:-1;
-        b.x+=(normal===1?.02:7.98)-px;
-        rebound(b,rx,ry,normal,0,.32);
-        px=b.x+rx;
-      }
-      const py=b.y+ry, col=Math.floor(px), y=Math.floor(py);
-      if(y<0 || col<0 || col>7)continue;
-      if(y>=chestRow){
-        opened=col;depth=chestRow+1;
-        const mined=score;
-        score*=chests[col];
-        camera=chestRow+2-height/unit*.48;
-        finish('Сундук! '+mined+' × '+chests[col]+' = '+score+' очков.');
-        return;
-      }
-      const block=rowAt(y)[col];
-      if(!block.hp)continue;
-      const face=entryFace(oldX+oldRx,oldY+oldRy,px,py,col,y);
-      if(!face)continue;
-      const [overlap,nx,ny]=face;
-      const strikes=b.cool<=0;
-      const breaks=strikes && block.hp<=pick[3];
-      if(breaks){
-        b.vx*=.86;b.vy*=.74;b.spin*=.87;
-      }else{
-        b.x+=nx*(overlap+.002);b.y+=ny*(overlap+.002);
-        rebound(b,rx,ry,nx,ny,.22);
-      }
-      if(!strikes)continue;
-      if(ny===-1){
-        const direction=b.x<.8 ? 1 : b.x>7.2 ? -1 : Math.random()<.5 ? -1 : 1;
-        b.vx=direction*(1.9+Math.random()*1.8);
-        b.vy=-Math.max(2.4, Math.min(4.4, Math.abs(b.vy)*.45+1.8));
-        b.spin+=direction*(1+Math.random()*1.5);
-      }
-      b.cool=.16;
-      hp--;depth=Math.max(depth,y+1);
-      if(block.special==='tnt')explode(col,y);
-      else if(block.special==='bench'){
-        block.hp=0;
-        pick=picks[Math.min(picks.indexOf(pick)+1,picks.length-1)];
-        hp=pick[2];
-        el('mine-tool').textContent=pick[0]+' кирка';
-        el('mine-status').textContent='Верстак! '+pick[0]+' кирка · прочность восстановлена.';
-      }else{
-        block.hp=Math.max(0,block.hp-pick[3]);
-        if(!block.hp)score+=ores[block.kind][3];
-      }
-      for(let i=0;i<6;i++)dust.push({x:px,y:py,vx:(Math.random()-.5)*3,vy:-Math.random()*3,life:.36,color:ores[block.kind][1]});
-      updateHud();if(!hp)finish();break;
-    }
-    camera+= (Math.max(0,b.y-1.6)-camera)*(1-Math.exp(-7*dt));
-    for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=9*dt;if(d.life<=0)dust.splice(i,1)}
   }
   // Выдавливаем силуэты головы, рукояти и обмотки в объёмные детали.
   const sprite = document.createElement('canvas');
@@ -224,7 +89,7 @@
   sprite.width = sprite.height = spriteUnit * 1.5;
   const spriteCtx = sprite.getContext('2d');
   spriteCtx.imageSmoothingEnabled = false;
-  function drawPick(x,y,size,angle,twist,model=pick) {
+  function drawPick(x,y,size,angle,twist,model) {
     spriteCtx.clearRect(0,0,sprite.width,sprite.height);
     paintPick(spriteCtx,sprite.width/2,sprite.height/2,spriteUnit,angle,twist,model);
     ctx.drawImage(sprite,x-size*.75,y-size*.75,size*1.5,size*1.5);
@@ -274,6 +139,7 @@
   }
   function render() {
     if(!unit)return;
+    const {tools,chestRow,opened,rowAt,chests,dust}=round;
     const top=2-camera, count=Math.ceil(height/unit-top);
     ctx.fillStyle='#100c19';ctx.fillRect(0,0,width,height);
     ctx.imageSmoothingEnabled=false;
@@ -307,50 +173,74 @@
     }
     for(const d of dust){ctx.fillStyle=d.color;ctx.fillRect(d.x*unit,(d.y+top)*unit,unit*.07,unit*.07)}
     if(phase==='roll')drawReel();
-    else if(phase!=='done')drawPick(body.x*unit,(body.y+top)*unit,unit*1.04,body.angle,.42+.38*Math.sin(body.angle));
-  }
-  let targetSlot=0;
-  function drawReel() {
-    const duration=reduced.matches ? 0 : 2.2;
-    const t=duration ? Math.min(1,roll/duration) : 1;
-    const position=targetSlot*(1-Math.pow(1-t,3));
-    const slot=Math.min(116,(width-24)/3), mid=height/2;
-    const nearest=Math.round(position);
-    ctx.save();
-    ctx.fillStyle='#090610b8';ctx.fillRect(0,0,width,height);
-    ctx.fillStyle='#191222';ctx.fillRect(0,mid-91,width,182);
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle='#ebdffb';ctx.font='600 16px system-ui';
-    ctx.fillText(t===1?'Выпала кирка':'Выбор кирки',width/2,mid-68);
-    for(let i=nearest-3;i<=nearest+3;i++){
-      const model=picks[(i%picks.length+picks.length)%picks.length];
-      const x=width/2+(i-position)*slot;
-      ctx.fillStyle=i===nearest?'#3a2450':'#22192c';
-      ctx.fillRect(x-slot/2+2,mid-42,slot-4,90);
-      drawPick(x,mid-4,Math.min(54,slot*.57),-.46,.35,model);
-      ctx.fillStyle=i===nearest?'#ffffff':'#bfaecc';
-      ctx.font='600 '+Math.min(13,slot*.145)+'px system-ui';
-      ctx.fillText(model[0],x,mid+35);
+    else if(phase!=='done'){
+      for(const tool of tools)if(tool.hp)drawPick(tool.x*unit,(tool.y+top)*unit,unit*1.04,tool.angle,.42+.38*Math.sin(tool.angle),tool.pick);
+      if(phase==='fall')for(const tool of tools)if(tool.hp)drawHearts(tool,top);
+
     }
-    ctx.strokeStyle='#ae75ed';ctx.lineWidth=2;
-    ctx.strokeRect(width/2-slot/2+2,mid-42,slot-4,90);
-    ctx.fillStyle='#adf165';ctx.beginPath();
-    ctx.moveTo(width/2-6,mid-53);ctx.lineTo(width/2+6,mid-53);
-    ctx.lineTo(width/2,mid-44);ctx.fill();
-    ctx.fillStyle='#adf165';ctx.font='600 14px system-ui';
-    if(t===1)ctx.fillText(pick[2]+' HP',width/2,mid+70);
+  }
+  // Контур и полосы цвета повторяют верхний индикатор #pick-health.
+  const heart=new Path2D('M0 15H15V0H38V15H62V0H85V15H100V50H85V65H70V80H58V95H42V80H30V65H15V50H0Z');
+  function drawHearts(tool,top){
+    const size=Math.min(12,unit*.15);
+    const gap=size/6, barWidth=5*size+4*gap;
+    const x=Math.max(1,Math.min(width-barWidth-1,tool.x*unit-barWidth/2));
+    const y=Math.max(22,(tool.y+top-.72)*unit-size);
+    ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/100,size/100);
+    const fill=5*tool.hp/tool.pick[2];
+    for(let i=0;i<5;i++){
+      ctx.fillStyle='#392831';ctx.shadowColor='#110910';ctx.shadowOffsetY=1;ctx.shadowBlur=1;
+      ctx.fill(heart);ctx.shadowColor='transparent';
+      ctx.save();ctx.clip(heart);
+      const filledWidth=100*Math.max(0,Math.min(1,fill-i));
+      ctx.fillStyle='#ff939e';ctx.fillRect(0,0,filledWidth,24);
+      ctx.fillStyle='#fb4a64';ctx.fillRect(0,24,filledWidth,34);
+      ctx.fillStyle='#b51f46';ctx.fillRect(0,58,filledWidth,42);
+      ctx.restore();ctx.translate(100*(1+gap/size),0);
+    }
     ctx.restore();
   }
-  function launch() {
-    hp=pick[2];phase='fall';
-    body.vx=(Math.random()-.5)*2;body.spin=(Math.random()>.5?1:-1)*3.2;
-    el('mine-tool').textContent=pick[0]+' кирка';el('mine-status').textContent='Бросок!';updateHud();
+  function drawReel(){
+    const t=reduced.matches?1:Math.min(1,roll/2.2);
+    const n=round.tools.length, slot=Math.min(125,(width-12)/n), mid=height/2;
+    ctx.save();ctx.fillStyle='#100b17df';ctx.fillRect(0,mid-78,width,156);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='600 16px system-ui';ctx.fillStyle='#ebdffb';
+    ctx.fillText(n===1?'Материал кирки':'Материалы кирок',width/2,mid-55);
+    round.tools.forEach((tool,k)=>{
+      const x=width/2+(k-(n-1)/2)*slot, w=slot-4;
+      const end=2*picks.length+picks.indexOf(tool.pick);
+      const pos=k+(end-k)*(1-(1-t)**3);
+      ctx.fillStyle='#30213e';ctx.fillRect(x-w/2,mid-36,w,84);
+      ctx.save();ctx.beginPath();ctx.rect(x-w/2,mid-36,w,84);ctx.clip();
+      for(let i=Math.floor(pos);i<=Math.ceil(pos);i++){
+        const model=picks[i%picks.length], y=mid+(i-pos)*84;
+        drawPick(x,y-5,Math.min(55,w*.65),-.46,.35,model);
+        ctx.fillStyle='#eee6f6';ctx.font='600 12px system-ui';
+        ctx.fillText(model[0],x,y+32,w-4);
+      }
+      ctx.restore();ctx.strokeStyle=t===1?tool.pick[1]:'#79549b';
+      ctx.strokeRect(x-w/2,mid-36,w,84);
+    });
+    ctx.restore();
+  }
+  function launch(){
+    phase='fall';el('mine-status').textContent=round.status;updateHud();
+  }
+  function physics(dt){
+    round.step();
+    camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-1.6))-camera)*(1-Math.exp(-7*dt));
+    if(round.done){
+      if(round.opened>=0)camera=round.chestRow+2-height/unit*.48;
+      finish();
+    }else if(round.status!==el('mine-status').textContent)el('mine-status').textContent=round.status;
   }
   function frame(t) {
     request=0;
     const dt=Math.min(.05,(t-previous)/1000||0);previous=t;
     if(phase==='roll'){roll+=dt;if(roll >= (reduced.matches ? .85 : 3.05))launch()}
     else if(phase==='fall'){accumulator+=dt;while(accumulator>=1/120 && phase==='fall'){physics(1/120);accumulator-=1/120}}
+    if(phase==='fall')updateHud();
     render();if(phase==='roll'||phase==='fall')request=requestAnimationFrame(frame);
   }
   function resume() {
@@ -363,28 +253,22 @@
     clearTimeout(autoTimer);
     const before=phase;
     phase='paying';
-    if(!await changeMineCoins(-500)){
-      phase=before;
-      autoThrow.checked=false;
-      const notice='Недостаточно монет. Для броска нужно 500.';
-      el('mine-status').textContent=before==='done' && !el('mine-status').textContent.includes(notice) ? el('mine-status').textContent+' '+notice : notice;
-      return;
+    const count=Number(countInput.querySelector(':checked').value), aim=Number(el('mine-aim').value);
+    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;
+    if(!await changeMineCoins(-throwCost(count))){
+      phase=before;autoThrow.checked=false;
+      el('mine-status').textContent='Недостаточно монет. Для броска нужно '+throwCost(count)+'.';
+      countInput.disabled=false;el('mine-start').disabled=false;el('mine-aim').disabled=false;return;
     }
-    chests=multipliers.slice();opened=-1;
-    for(let i=chests.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [chests[i],chests[j]]=[chests[j],chests[i]];
-    }
-    rows.clear();dust.length=0;camera=depth=hp=score=roll=accumulator=0;phase='roll';readyBody();
-    let weight=Math.random()*100;
-    pick=picks.find(model=>(weight-=model[4])<0)||picks.at(-1);
-    targetSlot=2*picks.length+picks.indexOf(pick);
+    round=createRound(crypto.getRandomValues(new Uint32Array(1))[0],aim,count);
+    payout=0;
+    camera=roll=accumulator=0;phase='roll';
     el('mine-tool').textContent='Выбор кирки';
-    el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
+    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
   };
   el('mine-start').onclick=startThrow;
   canvas.onclick=event=>{
-    if(phase==='roll' || phase==='fall')return;
+    if(phase!=='idle' && phase!=='done')return;
     const rect=canvas.getBoundingClientRect();
     el('mine-aim').value=(event.clientX-rect.left)*8/rect.width;
     alignHand();
@@ -394,7 +278,7 @@
     const aim=el('mine-aim');
     aim.parentElement.style.setProperty('--fraction',(Number(aim.value)-.5)/7);
     if(phase==='done'){phase='idle';camera=0;}
-    if(phase==='idle'){readyBody();render();}
+    if(phase==='idle')preview();
   }
   el('mine-aim').oninput=alignHand;
   new ResizeObserver(()=>{width=canvas.clientWidth;height=canvas.clientHeight;if(!width)return;unit=width/8;
@@ -402,5 +286,5 @@
     ctx.setTransform(scale,0,0,scale,0,0);render();
   }).observe(canvas);
   document.addEventListener('visibilitychange',resume);window.addEventListener('hashchange',resume);
-  readyBody();el('mine-best').textContent=best;
+  el('mine-best').textContent=best;
 })();
