@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=center-layout"><link rel="stylesheet" href="mine.css?v=hearts"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=center-layout"><link rel="stylesheet" href="mine.css?v=auto-throw"></head>
 <body>
 <header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
 <a href="#catalog"><span aria-hidden="true">▣</span> Кейсы</a>
@@ -12,7 +12,7 @@
 <section class="wrap activity" id="games" hidden>
 <h1 tabindex="-1">Мини-<span class="matrix">игры</span></h1>
 <article class="account-card mine" id="mine">
-<div class="mine-header"><h2>Шахта «Разлом»</h2><button class="cta cta-green" type="button" id="mine-start">Бросить кирку · 500 монет</button></div>
+<div class="mine-header"><h2>Шахта «Разлом»</h2><div class="mine-actions"><label class="auto-throw"><input type="checkbox" id="mine-auto"> Автобросок</label><button class="cta cta-green" type="button" id="mine-start">Бросить кирку · 500 монет</button></div></div>
 <p>Нажми на столбец шахты или передвинь руку и нажми «Бросить кирку». Бросок стоит 500 монет. В конце раунда каждое итоговое очко приносит одну монету. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки. Динамит расчищает круг диаметром 4 блока. Верстак повышает редкость кирки на одну ступень и полностью восстанавливает прочность. С глубины 9 м встречается обсидиан — 14 прочности и 180 очков. Чем глубже, тем чаще встречается твёрдая порода. Максимальная глубина шахты — 25 м. На дне стоят восемь сундуков. Первый, которого коснётся кирка, умножит все очки броска (×2–×8 или ×10) и завершит раунд.</p>
 <div class="shaft-frame"><div class="shaft-meter"><b id="mine-tool">Кирка</b><span id="mine-hp">— HP</span><span id="pick-health" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-label="Прочность кирки"></span></div>
 <canvas id="shaft" width="480" height="460" aria-label="Шахта шириной восемь блоков"></canvas>
@@ -53,4 +53,4 @@
 <p>Демо: привязка карты и пополнение появятся позже.</p>
 <button type="button" class="cta" disabled>Привязать карту</button>
 </dialog>
-<script src="cases.js?v=mine-wallet"></script><script src="mine.js?v=mine-wallet-25"></script></body></html>
+<script src="cases.js?v=mine-wallet"></script><script src="mine.js?v=auto-throw"></script></body></html>

@@ -30,3 +30,7 @@
 }
 #pick-health i::before { content:"";display:block;width:var(--fill,0%);height:100%;background:linear-gradient(#ff939e 0 24%,#fb4a64 24% 58%,#b51f46 58%) }
 @media(max-width:600px){.shaft-meter{gap:4px 8px}#pick-health{gap:1px}#pick-health i{width:10px;height:10px}}
+
+.mine-actions,.auto-throw {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.auto-throw {gap:6px;cursor:pointer;color:#e3d8ef}
+.auto-throw input {accent-color:#a1ea61;width:18px;height:18px;margin:0}

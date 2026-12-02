@@ -73,6 +73,18 @@
   function readyBody() {
     body={x:Number(el('mine-aim').value),y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
   }
+  const autoThrow=el('mine-auto');
+  let autoTimer;
+  function scheduleAuto(){
+    clearTimeout(autoTimer);
+    if(autoThrow.checked && !document.hidden && location.hash==='#games' && (phase==='idle'||phase==='done')){
+      autoTimer=setTimeout(startThrow,1000);
+    }
+  }
+  autoThrow.onchange=()=>{
+    clearTimeout(autoTimer);
+    if(autoThrow.checked && (phase==='idle'||phase==='done'))startThrow();
+  };
   async function finish(message) {
     if(phase!=='fall')return;
     phase='settling';
@@ -80,7 +92,7 @@
     phase='done';best=Math.max(best,score);localStorage.setItem('scrumdrop-shaft-best-v1',best);
     el('mine-status').textContent=(message || 'Кирка сломалась.')+' Начислено монет: '+score+'.';
     el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё · 500 монет';el('mine-aim').disabled=false;
-    updateHud();render();
+    updateHud();render();scheduleAuto();
   }
   const blade = [[-.62,-.06],[-.52,-.23],[-.32,-.35],[-.12,-.40],[.12,-.40],[.32,-.35],[.52,-.23],[.62,-.06],[.40,-.18],[.18,-.23],[-.18,-.23],[-.40,-.18]];
   const shaft = [[-.065,-.31],[.065,-.31],[.065,.54],[.045,.58],[-.045,.58],[-.065,.54]];
@@ -342,16 +354,20 @@
     render();if(phase==='roll'||phase==='fall')request=requestAnimationFrame(frame);
   }
   function resume() {
+    scheduleAuto();
     cancelAnimationFrame(request);previous=performance.now();
     if(!document.hidden && location.hash==='#games')request=requestAnimationFrame(frame);
   }
   async function startThrow(){
     if(phase!=='idle' && phase!=='done')return;
+    clearTimeout(autoTimer);
     const before=phase;
     phase='paying';
     if(!await changeMineCoins(-500)){
       phase=before;
-      el('mine-status').textContent='Недостаточно монет. Для броска нужно 500.';
+      autoThrow.checked=false;
+      const notice='Недостаточно монет. Для броска нужно 500.';
+      el('mine-status').textContent=before==='done' && !el('mine-status').textContent.includes(notice) ? el('mine-status').textContent+' '+notice : notice;
       return;
     }
     chests=multipliers.slice();opened=-1;
