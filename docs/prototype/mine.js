@@ -77,9 +77,9 @@
     for(let i=dust.length-1;i>=0;i--){const d=dust[i];d.life-=dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.vy+=9*dt;if(d.life<=0)dust.splice(i,1)}
   }
   // Набор объёмных деталей кирки: вращаем вершины и рисуем видимые грани по глубине.
-  function drawPick(x,y,size,angle,twist) {
-    const parts=[[0,.15, .12,.78,.13,'#ad7546'],[0,-.24,.29,.2,.24,pick[1]]];
-    for(const side of [-1,1]) for(let i=1;i<=3;i++)parts.push([side*i*.13,-.29+i*i*.018,.16,.14,.18,pick[1]]);
+  function drawPick(x,y,size,angle,twist,model=pick) {
+    const parts=[[0,.15, .12,.78,.13,'#ad7546'],[0,-.24,.29,.2,.24,model[1]]];
+    for(const side of [-1,1]) for(let i=1;i<=3;i++)parts.push([side*i*.13,-.29+i*i*.018,.16,.14,.18,model[1]]);
     const faces=[];
     for(const [cx,cy,w,h,d,color] of parts){
       const pts=[];
@@ -93,7 +93,7 @@
       }
     }
     for(const f of faces.sort((a,b)=>a.z-b.z)){ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();ctx.fillStyle=f.color;ctx.fill();
-      const material=materials[f.color==='#ad7546' ? 5 : 5+picks.indexOf(pick)];
+      const material=materials[f.color==='#ad7546' ? 5 : 5+picks.indexOf(model)];
       if(material){
         const [a,b,,d]=f.points;
         ctx.save();ctx.clip();
@@ -122,18 +122,50 @@
       if(b.hp<max){ctx.strokeStyle='#15101a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx+.3*unit,sy);ctx.lineTo(sx+.56*unit,sy+.35*unit);ctx.lineTo(sx+.42*unit,sy+.54*unit);ctx.stroke()}
     });
     for(const d of dust){ctx.fillStyle=d.color;ctx.fillRect(d.x*unit,(d.y+top)*unit,unit*.07,unit*.07)}
-    if(phase!=='done')drawPick(body.x*unit,(body.y+top)*unit,unit*1.04,body.angle,.42+.38*Math.sin(body.angle));
+    if(phase==='roll')drawReel();
+    else if(phase!=='done')drawPick(body.x*unit,(body.y+top)*unit,unit*1.04,body.angle,.42+.38*Math.sin(body.angle));
+  }
+  let targetSlot=0;
+  function drawReel() {
+    const duration=reduced.matches ? 0 : 2.2;
+    const t=duration ? Math.min(1,roll/duration) : 1;
+    const position=targetSlot*(1-Math.pow(1-t,3));
+    const slot=Math.min(116,(width-24)/3), mid=height/2;
+    const nearest=Math.round(position);
+    ctx.save();
+    ctx.fillStyle='#090610b8';ctx.fillRect(0,0,width,height);
+    ctx.fillStyle='#191222';ctx.fillRect(0,mid-91,width,182);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#ebdffb';ctx.font='600 16px system-ui';
+    ctx.fillText(t===1?'Выпала кирка':'Выбор кирки',width/2,mid-68);
+    for(let i=nearest-3;i<=nearest+3;i++){
+      const model=picks[(i%picks.length+picks.length)%picks.length];
+      const x=width/2+(i-position)*slot;
+      ctx.fillStyle=i===nearest?'#3a2450':'#22192c';
+      ctx.fillRect(x-slot/2+2,mid-42,slot-4,90);
+      drawPick(x,mid-4,Math.min(54,slot*.57),-.46,.35,model);
+      ctx.fillStyle=i===nearest?'#ffffff':'#bfaecc';
+      ctx.font='600 '+Math.min(13,slot*.145)+'px system-ui';
+      ctx.fillText(model[0],x,mid+35);
+    }
+    ctx.strokeStyle='#ae75ed';ctx.lineWidth=2;
+    ctx.strokeRect(width/2-slot/2+2,mid-42,slot-4,90);
+    ctx.fillStyle='#adf165';ctx.beginPath();
+    ctx.moveTo(width/2-6,mid-53);ctx.lineTo(width/2+6,mid-53);
+    ctx.lineTo(width/2,mid-44);ctx.fill();
+    ctx.fillStyle='#adf165';ctx.font='600 14px system-ui';
+    if(t===1)ctx.fillText(pick[2]+' HP',width/2,mid+70);
+    ctx.restore();
   }
   function launch() {
-    let n=Math.random()*100;
-    pick=picks.find(p=>(n-=p[4])<0)||picks.at(-1);hp=pick[2];phase='fall';
+    hp=pick[2];phase='fall';
     body.vx=(Math.random()-.5)*2;body.spin=(Math.random()>.5?1:-1)*3.2;
     el('mine-tool').textContent=pick[0]+' кирка';el('mine-status').textContent='Бросок!';updateHud();
   }
   function frame(t) {
     request=0;
     const dt=Math.min(.05,(t-previous)/1000||0);previous=t;
-    if(phase==='roll'){roll+=dt;pick=picks[Math.floor(roll*12)%picks.length];el('mine-tool').textContent=pick[0];if(roll>=(reduced.matches?.24:1.05))launch()}
+    if(phase==='roll'){roll+=dt;if(roll >= (reduced.matches ? .85 : 3.05))launch()}
     else if(phase==='fall'){accumulator+=dt;while(accumulator>=1/120 && phase==='fall'){physics(1/120);accumulator-=1/120}}
     render();if(phase==='roll'||phase==='fall')request=requestAnimationFrame(frame);
   }
@@ -144,6 +176,10 @@
   function startThrow(){
     if(phase==='roll' || phase==='fall')return;
     rows.clear();dust.length=0;camera=depth=hp=score=roll=accumulator=0;phase='roll';readyBody();
+    let weight=Math.random()*100;
+    pick=picks.find(model=>(weight-=model[4])<0)||picks.at(-1);
+    targetSlot=2*picks.length+picks.indexOf(pick);
+    el('mine-tool').textContent='Выбор кирки';
     el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
   };
   el('mine-start').onclick=startThrow;

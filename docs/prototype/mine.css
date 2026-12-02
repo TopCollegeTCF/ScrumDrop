@@ -6,3 +6,6 @@
 .shaft-meter {padding:10px 14px;background:#1a1126}.shaft-meter b {margin-right:auto}.shaft-meter progress {width:24%;accent-color:#9ae269}
 #shaft {display:block;width:100%;height:clamp(330px,52vh,520px);touch-action:pan-y}
 .aim {margin-block:14px}.aim input {flex:1;min-width:80px;accent-color:#ac76ef}.shaft-stats b {color:#c3ef96}.mine button:disabled {opacity:.55}
+
+.shaft-console { padding:2px 14px 8px; background:#1a1126; border-top:1px solid #554365 }
+.shaft-console p { margin:8px 0 0; color:#d5c9df }
