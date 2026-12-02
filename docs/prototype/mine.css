@@ -13,3 +13,12 @@
 .shaft-meter,.shaft-console { z-index:1; text-shadow:0 1px 3px #000,1px 0 2px #000,-1px 0 2px #000 }
 .shaft-frame::before { content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,#09061088,transparent 11%,transparent 73%,#090610ae); }
 #mine.account-card { background:none;border:0;box-shadow:none;padding-inline:0 }
+
+.aim { position:relative; height:42px; margin:4px 0; pointer-events:auto }
+.aim::before { content:""; position:absolute; inset:50% 17px auto; height:3px; border-radius:3px; background:linear-gradient(90deg,#78628d,#be99ee,#78628d) }
+.aim input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; z-index:1; cursor:grab; touch-action:pan-y; appearance:none }
+.aim input::-webkit-slider-thumb { appearance:none; width:34px; height:42px }
+.aim input::-moz-range-thumb { width:34px; height:42px; border:0 }
+.aim-hand { position:absolute; left:calc(17px + (100% - 34px)*var(--fraction,.428571)); transform:translateX(-50%) rotate(-12deg); font:26px/1 "Segoe UI Emoji",sans-serif; pointer-events:none; filter:drop-shadow(0 2px 3px #100719) }
+.aim input:active {cursor:grabbing}.aim input:active + .aim-hand {transform:translateX(-50%) rotate(-4deg)}
+.aim:focus-within {outline:1px solid #d5b3ff;border-radius:10px}.aim:has(input:disabled){opacity:.5}

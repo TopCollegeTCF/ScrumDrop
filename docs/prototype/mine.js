@@ -50,7 +50,7 @@
     el('pick-health').max=pick[2]; el('pick-health').value=hp;
   }
   function readyBody() {
-    body={x:Number(el('mine-aim').value)-.5,y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
+    body={x:Number(el('mine-aim').value),y:-1.45,vx:0,vy:0,angle:-.45,spin:0,cool:0};
   }
   function finish() {
     phase='done';best=Math.max(best,score);localStorage.setItem('scrumdrop-shaft-best-v1',best);
@@ -58,7 +58,9 @@
     el('mine-start').disabled=false;el('mine-start').textContent='Бросить ещё';el('mine-aim').disabled=false;
     updateHud();
   }
-  const contacts = [[-.58,.025],[-.48,-.19],[-.28,-.34],[0,-.39],[.35,-.32],[.59,-.085],[-.09,.5],[.08,.56],[-.07,.58],[0,.2]];
+  const blade = [[-.68,.12],[-.60,-.11],[-.43,-.29],[-.20,-.41],[.08,-.42],[.25,-.34],[.49,-.32],[.55,-.18],[.32,-.13],[.13,-.19],[-.12,-.23],[-.35,-.15],[-.52,-.035]];
+  const shaft = [[-.09,-.30],[.055,-.31],[.045,.04],[.12,.38],[.13,.53],[.09,.62],[-.035,.60],[-.06,.40],[-.09,.13]];
+  const contacts = [...blade,...shaft];
   function contactOffset(lx,ly,angle) {
     const twist=.42+.38*Math.sin(angle);
     const u=lx*Math.cos(twist), v=ly*.974+lx*Math.sin(twist)*.225;
@@ -167,9 +169,9 @@
         face([layers[0][i],layers[0][j],layers[1][j],layers[1][i]],shape[j][0]>v[0]?.1:.38);
       });
     }
-    prism([[-.07,-.32],[.07,-.32],[.05,.48],[.08,.56],[-.07,.58],[-.09,.5]],.13,'#966238',5);
-    for(let i=0;i<4;i++){const t=.17+i*.08;prism([[-.073,t+.024],[.063,t],[.063,t+.042],[-.073,t+.066]],.15,'#493031');}
-    prism([[-.58,.025],[-.48,-.19],[-.28,-.34],[-.07,-.39],[.12,-.38],[.35,-.32],[.54,-.21],[.59,-.085],[.35,-.18],[.12,-.21],[-.12,-.22],[-.33,-.16]],.20,model[1],5+picks.indexOf(model));
+    prism(shaft,.145,'#966238',5);
+    for(let i=0;i<4;i++){const t=.23+i*.077, shift=i*.012;prism([[-.078+shift,t+.02],[.102+shift,t],[.106+shift,t+.048],[-.072+shift,t+.071]],.16,'#493031');}
+    prism(blade,.23,model[1],5+picks.indexOf(model));
     prism(rect(-.099,-.36,.097,-.175),.23,'#806642');
     prism(rect(-.039,-.307,.039,-.237),.025,'#f1d8a0',null,.122);
     for(const f of faces.sort((a,b)=>a.z-b.z)){
@@ -267,12 +269,17 @@
   canvas.onclick=event=>{
     if(phase==='roll' || phase==='fall')return;
     const rect=canvas.getBoundingClientRect();
-    const lane=Math.max(1,Math.min(8,1+Math.floor((event.clientX-rect.left)*8/rect.width)));
-    el('mine-aim').value=lane;
-    el('aim-value').textContent=lane+' / 8';
+    el('mine-aim').value=(event.clientX-rect.left)*8/rect.width;
+    alignHand();
     startThrow();
   };
-  el('mine-aim').oninput=()=>{el('aim-value').textContent=el('mine-aim').value+' / 8';if(phase==='idle'){readyBody();render()}};
+  function alignHand(){
+    const aim=el('mine-aim');
+    aim.parentElement.style.setProperty('--fraction',(Number(aim.value)-.5)/7);
+    if(phase==='done'){phase='idle';camera=0;}
+    if(phase==='idle'){readyBody();render();}
+  }
+  el('mine-aim').oninput=alignHand;
   new ResizeObserver(()=>{width=canvas.clientWidth;height=canvas.clientHeight;if(!width)return;unit=width/8;
     const scale=Math.min(devicePixelRatio,2);canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
     ctx.setTransform(scale,0,0,scale,0,0);render();
