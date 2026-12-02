@@ -175,6 +175,7 @@
   }
   function paintPick(ctx,x,y,size,angle,twist,model) {
     const faces=[];
+    let layer=0;
     const rect=(l,t,r,b)=>[[l,t],[r,t],[r,b],[l,b]];
     function prism(shape,thickness,color,texture,offset=0){
       const layers=[-thickness/2,thickness/2].map(z=>shape.map(([a,b])=>{
@@ -183,7 +184,7 @@
         return [x+size*(u*Math.cos(angle)-v*Math.sin(angle)),y+size*(u*Math.sin(angle)+v*Math.cos(angle)),w*.974+b*.225];
       }));
       function face(points,shade,tex){
-        faces.push({points,shade,tex,color,z:points.reduce((sum,p)=>sum+p[2],0)/points.length});
+        faces.push({points,shade,tex,color,layer,z:points.reduce((sum,p)=>sum+p[2],0)/points.length});
       }
       face(layers[0],.42);face(layers[1],0,texture);
       shape.forEach((v,i)=>{
@@ -196,10 +197,13 @@
       const t=.20+i*.085;
       prism(rect(-.075,t,.075,t+.05),.16,'#493031');
     }
+    layer=1;
     prism(blade,.23,model[1],5+picks.indexOf(model));
-    prism(rect(-.099,-.36,.097,-.175),.23,'#806642');
-    prism(rect(-.039,-.307,.039,-.237),.025,'#f1d8a0',null,.122);
-    for(const f of faces.sort((a,b)=>a.z-b.z)){
+    layer=2;
+    prism(rect(-.085,-.33,.085,-.19),.04,model[1],5+picks.indexOf(model),.108);
+    layer=3;
+    prism(rect(-.026,-.289,.026,-.245),.018,'#d3c4a4',null,.14);
+    for(const f of faces.sort((a,b)=>a.layer-b.layer || a.z-b.z)){
       ctx.beginPath();f.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();
       ctx.fillStyle=f.color;ctx.fill();
       const texture=pickTextures[f.tex-5];
