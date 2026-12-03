@@ -71,7 +71,7 @@ function finish(landed){
 function advance(dt){
   const p=plane, speed=Math.hypot(p.vx,p.vy), path=Math.atan2(p.vy,p.vx);
   // Высоту после взлёта определяют скорость и импульсы от предметов.
-  const target=p.x<71 ? .34 : -.065;
+  const target=p.x<71 ? .34 : -.14;
   p.turn+=((target-p.pitch)*8-p.turn*4)*dt;
   p.pitch+=p.turn*dt;
   const alpha=clamp(p.pitch-path,-.8,.8);
@@ -93,8 +93,10 @@ function advance(dt){
       penalty=Boolean(ring.fork);
       if(penalty){
         bonus=Math.floor(points()/ring.value)-Math.floor(p.x);
+        const slowdown=ring.value===3?30:20;
+        p.vx*=1-slowdown/100;
         p.vy=clamp(p.vy*.28-19-4*ring.value,-39,-20);
-        status.textContent='Вилы ÷'+ring.value+' · потеря высоты!';
+        status.textContent='Вилы ÷'+ring.value+' · скорость −'+slowdown+'%';
       }else{
         bonus+=Math.floor((ring.x-segment)*(ring.value-1));
         p.vy=clamp(p.vy*.28+16+3*ring.value,18,38);
