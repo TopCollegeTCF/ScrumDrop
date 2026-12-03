@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=neon-topup-history"><link rel="stylesheet" href="casino.css?v=8"><link rel="stylesheet" href="poker.css?v=poker-10"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=4"><link rel="stylesheet" href="skins.css?v=6"><link rel="stylesheet" href="mine.css?v=depth-chest"><link rel="stylesheet" href="flight.css?v=game-help"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="app/cases.css?v=0.4.4"><link rel="stylesheet" href="games/slots/casino.css?v=0.4.4"><link rel="stylesheet" href="games/poker/poker.css?v=0.4.4"><link rel="stylesheet" href="games/rocket/rocket.css?v=0.4.4"><link rel="stylesheet" href="features/admin/admin.css?v=0.4.4"><link rel="stylesheet" href="features/inventory/skins.css?v=0.4.4"><link rel="stylesheet" href="games/mine/mine.css?v=0.4.4"><link rel="stylesheet" href="games/flight/flight.css?v=0.4.4"></head>
 <body>
 <svg class="site-icons" width="0" height="0" aria-hidden="true" focusable="false">
     <symbol id="icon-lightning" viewBox="0 0 24 24">
@@ -308,7 +308,7 @@
 </article></section>
 <section id="account" class="dashboard" hidden aria-label="Личный кабинет">
 <aside class="profile-rail">
-<div class="account-card portrait"><img id="avatar" src="cases/5.jpg" alt=""><div><small>Профиль игрока</small><h2 id="player"></h2></div></div>
+<div class="account-card portrait"><img id="avatar" src="assets/cases/5.jpg" alt=""><div><small>Профиль игрока</small><h2 id="player"></h2></div></div>
 <nav class="account-card profile-nav" aria-label="Разделы личного кабинета">
 <a href="#account">Обзор</a><a href="#account/inventory">Инвентарь</a><a href="#account/history">История кейсов</a><a href="#account/games">История игр</a><a href="#account/top-ups">Пополнения</a><a href="#account/settings">Настройки</a></nav></aside>
 <div class="profile-main">
@@ -339,7 +339,7 @@
 </section>
 <section class="account-card" id="settings-panel" hidden><h2>Настройки профиля</h2><form id="name-form"><label for="nickname">Имя игрока</label><div><input id="nickname" name="nickname" maxlength="24" required autocomplete="nickname"><button class="cta cta-green">Сохранить</button></div><span role="status" id="saved"></span></form><p>Имя, аватарка и коллекция хранятся в вашем аккаунте.</p><fieldset class="avatars"><legend>Аватарка</legend><div id="avatar-options"></div></fieldset>
 <div class="session-box"><p>Вы вошли как <b id="account-login"></b> · <span id="account-email"></span></p><button type="button" class="top-up" id="logout">Выйти из аккаунта</button></div></section></div>
-<aside class="account-card spotlight"><h2 id="feature-title">Кейс из каталога</h2><img id="feature-img" src="cases/0.jpg" alt=""><h3 id="feature-name">Орбита</h3><p id="feature-reward"></p><a class="cta cta-green" href="#catalog">Перейти к кейсам</a></aside></section>
+<aside class="account-card spotlight"><h2 id="feature-title">Кейс из каталога</h2><img id="feature-img" src="assets/cases/0.jpg" alt=""><h3 id="feature-name">Орбита</h3><p id="feature-reward"></p><a class="cta cta-green" href="#catalog">Перейти к кейсам</a></aside></section>
 <section class="wrap admin" id="admin" hidden aria-labelledby="admin-title">
 <div class="admin-head">
   <h1 id="admin-title" tabindex="-1"><span class="matrix">Админ</span>-панель</h1>
@@ -591,11 +591,11 @@
 </form>
 <p id="top-up-status" role="status"></p>
 </dialog>
-<script src="cases.js?v=top-up-history-bulk-sell"></script>
-<script src="skins.js?v=9"></script>
-<script src="guides.js?v=3"></script>
-<script src="stake.js?v=1"></script>
-<script src="poker.js?v=poker-11"></script>
-<script src="casino.js?v=9"></script>
-<script src="rocket.js?v=6"></script>
-<script src="admin.js?v=7"></script><script type="module" src="mine.js?v=mine-balance"></script><script type="module" src="flight.js?v=game-picker"></script></body></html>
+<script src="app/cases.js?v=0.4.4"></script>
+<script src="features/inventory/skins.js?v=0.4.4"></script>
+<script src="ui/guides.js?v=0.4.4"></script>
+<script src="ui/stake.js?v=0.4.4"></script>
+<script src="games/poker/poker.js?v=0.4.4"></script>
+<script src="games/slots/casino.js?v=0.4.4"></script>
+<script src="games/rocket/rocket.js?v=0.4.4"></script>
+<script src="features/admin/admin.js?v=0.4.4"></script><script type="module" src="games/mine/mine.js?v=0.4.4"></script><script type="module" src="games/flight/flight.js?v=0.4.4"></script></body></html>

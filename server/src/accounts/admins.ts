@@ -25,10 +25,10 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
-import { config } from './config.ts';
-import { pool, withTransaction } from './db.ts';
-import type { Queryable } from './db.ts';
-import { emailSchema, passwordSchema, usernameSchema } from './routes/auth.ts';
+import { config } from '../config.ts';
+import { pool, withTransaction } from '../storage/db.ts';
+import type { Queryable } from '../storage/db.ts';
+import { emailSchema, passwordSchema, usernameSchema } from '../routes/auth.ts';
 
 export interface ConfiguredAdmins {
   /** Получили права сейчас. */

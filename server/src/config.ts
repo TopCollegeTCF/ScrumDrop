@@ -84,6 +84,7 @@ export const config = {
   // Файл со списком администраторов (по логину или почте на строку); применяется без перезапуска.
   adminsFile: str('ADMINS_FILE', ''),
 
+  enginesDir: path.join(repoRoot, 'shared', 'games'),
   frontendDir: path.resolve(repoRoot, str('FRONTEND_DIR', 'frontend')),
   migrationsDir: path.join(repoRoot, 'db', 'migrations'),
   seedFile: path.join(repoRoot, 'db', 'seed.sql'),

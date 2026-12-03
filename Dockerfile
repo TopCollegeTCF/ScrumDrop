@@ -11,6 +11,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server/src ./src
 COPY frontend /app/frontend
+COPY shared/games /app/shared/games
 COPY db /app/db
 
 # Папка для тома данных (admins.txt): владелец — пользователь, от имени которого работает сервер.

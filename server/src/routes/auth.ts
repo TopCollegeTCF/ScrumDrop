@@ -2,10 +2,10 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { isUniqueViolation, pool, withTransaction } from '../db.ts';
+import { isUniqueViolation, pool, withTransaction } from '../storage/db.ts';
 import { HttpError, parse, rateLimit } from '../http.ts';
-import { clearSessionCookie, createSession, getAuth, setSessionCookie } from '../session.ts';
-import { banActive, bannedError, getUserProfile } from '../users.ts';
+import { clearSessionCookie, createSession, getAuth, setSessionCookie } from '../accounts/session.ts';
+import { banActive, bannedError, getUserProfile } from '../accounts/users.ts';
 
 export const authRouter = Router();
 

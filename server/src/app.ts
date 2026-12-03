@@ -1,7 +1,8 @@
+import path from 'node:path';
 import express from 'express';
 import type { RequestHandler } from 'express';
 import { config } from './config.ts';
-import { pool } from './db.ts';
+import { pool } from './storage/db.ts';
 import { HttpError, errorHandler, notFoundApi } from './http.ts';
 import { adminRouter } from './routes/admin.ts';
 import { authRouter } from './routes/auth.ts';
@@ -13,7 +14,7 @@ import { mineRouter } from './routes/minedrop.ts';
 import { pokerRouter } from './routes/poker.ts';
 import { profileRouter } from './routes/profile.ts';
 import { walletRouter } from './routes/wallet.ts';
-import { loadSession } from './session.ts';
+import { loadSession } from './accounts/session.ts';
 
 const securityHeaders: RequestHandler = (_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -102,6 +103,9 @@ export function createApp() {
   api.use(notFoundApi);
 
   app.use('/api', api);
+  app.use('/shared/games', express.static(config.enginesDir, { index: false }));
+  // Сохранённые в базе адреса кейсов имеют вид cases/0.jpg.
+  app.use('/cases', express.static(path.join(config.frontendDir, 'assets', 'cases'), { index: false }));
   app.use(express.static(config.frontendDir, { index: 'index.html' }));
   app.use(errorHandler);
   return app;

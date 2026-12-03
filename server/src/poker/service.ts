@@ -10,8 +10,8 @@
 //
 // Деньги — те же монеты, что на балансе ScrumDrop: 1 фишка за столом = 1 монета.
 
-import { isUniqueViolation, moveBetCoins, pool, withTransaction } from '../db.ts';
-import type { Queryable } from '../db.ts';
+import { isUniqueViolation, moveBetCoins, pool, withTransaction } from '../storage/db.ts';
+import type { Queryable } from '../storage/db.ts';
 import { HttpError } from '../http.ts';
 import {
   checkCanSit,

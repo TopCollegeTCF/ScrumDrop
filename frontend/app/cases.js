@@ -167,7 +167,7 @@ function render() {
   get('opened').textContent = user.stats.opened;
   get('unique').textContent = user.stats.uniqueItems;
   get('player').textContent = user.displayName;
-  get('avatar').src = user.avatarImage || 'cases/5.jpg';
+  get('avatar').src = user.avatarImage || 'assets/cases/5.jpg';
   get('account-login').textContent = user.username;
   get('account-email').textContent = user.email;
   for (const input of document.querySelectorAll('#avatar-options input')) input.checked = input.value === user.avatar;
@@ -176,7 +176,7 @@ function render() {
   get('feature-title').textContent = last ? 'Последнее открытие' : 'Кейс из каталога';
   get('feature-name').textContent = last ? last.case.name : (state.cases[0]?.name || 'Орбита');
   get('feature-reward').textContent = last ? 'Награда · ' + last.item.name : '';
-  get('feature-img').src = last ? last.case.image : (state.cases[0]?.image || 'cases/0.jpg');
+  get('feature-img').src = last ? last.case.image : (state.cases[0]?.image || 'assets/cases/0.jpg');
 
   showList('log', state.history.map(row => dateFormat.format(new Date(row.openedAt)) + ' · ' + row.case.name + ' · ' + row.item.name + ' · −' + row.price), 'Кейсы ещё не открывались.');
 }

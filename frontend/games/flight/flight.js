@@ -1,4 +1,4 @@
-import {createFlight,step,clamp,deckHeight,deckLength,viewHeight,launchCost} from './flight-engine.mjs?v=coins300';
+import {createFlight,step,clamp,deckHeight,deckLength,viewHeight,launchCost} from '/shared/games/flight-engine.mjs?v=0.4.4';
 const canvas=document.querySelector('#flight-sky'), ctx=canvas.getContext('2d');
 const start=document.querySelector('#flight-start'), status=document.querySelector('#flight-status');
 const distance=document.querySelector('#flight-distance'), score=document.querySelector('#flight-score');

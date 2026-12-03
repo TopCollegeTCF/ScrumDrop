@@ -335,7 +335,7 @@
     if (animatedCrash !== round.id) {
       animatedCrash = round.id;
       // Explosion Animation, den_yes (CC0): https://opengameart.org/content/explosion-animation-1
-      explosion.src = 'assets/rocket-explosion.gif?round=' + round.id;
+      explosion.src = 'assets/rocket/rocket-explosion.gif?round=' + round.id;
     }
     explosion.style.left = x + 'px';
     explosion.style.top = y + 'px';

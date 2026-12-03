@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { pool, withTransaction } from '../db.ts';
+import { pool, withTransaction } from '../storage/db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
-import { auth } from '../session.ts';
+import { auth } from '../accounts/session.ts';
 
 export const walletRouter = Router();
 

@@ -16,7 +16,7 @@ async function admin(prefix = 'admin') {
 /** Главный администратор: в этой базе он первый, поэтому claimMainAdmin его назначит. */
 async function mainAdmin() {
   const account = await admin('main');
-  const { claimMainAdmin } = await import('../src/admins.ts');
+  const { claimMainAdmin } = await import('../src/accounts/admins.ts');
   assert.equal(await claimMainAdmin(account.user.id), true);
   return account;
 }

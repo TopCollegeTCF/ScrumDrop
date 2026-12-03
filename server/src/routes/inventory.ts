@@ -2,10 +2,10 @@ import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { pool, withTransaction, type Queryable } from '../db.ts';
+import { pool, withTransaction, type Queryable } from '../storage/db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
-import { auth } from '../session.ts';
-import { getVariant, listSkins, skinFields, skinView, upgradeChance, type SkinRow } from '../skins.ts';
+import { auth } from '../accounts/session.ts';
+import { getVariant, listSkins, skinFields, skinView, upgradeChance, type SkinRow } from '../inventory/skins.ts';
 import { toOpening } from './cases.ts';
 
 // Монтируется в корень /api: вход проверяет auth(res) в каждом обработчике.

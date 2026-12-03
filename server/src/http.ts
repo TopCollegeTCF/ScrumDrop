@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { z } from 'zod';
-import { REDIS_KEYS, redisIncrWithTtl } from './redis.ts';
+import { REDIS_KEYS, redisIncrWithTtl } from './storage/redis.ts';
 
 z.config(z.locales.ru());
 

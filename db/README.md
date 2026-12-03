@@ -293,7 +293,7 @@ SELECT * FROM users WHERE lower(username) = lower($1);
 
 ### `cases`, `items`, `case_items`
 
-Каталог. `cases.price` — цена открытия, `cases.image` — путь к картинке относительно `frontend/`, `sort_order` — порядок в каталоге, `is_active = FALSE` скрывает кейс. `items.rarity` — `common`, `rare`, `epic` или `legendary`. Шанс предмета в кейсе равен `weight / сумма weight` этого кейса: в стартовых данных обычный предмет — 75, Кристалл — 25.
+Каталог. `cases.price` — цена открытия, `cases.image` — адрес вида `cases/0.jpg`, который сервер сопоставляет с файлом в `frontend/assets/cases/`, `sort_order` — порядок в каталоге, `is_active = FALSE` скрывает кейс. `items.rarity` — `common`, `rare`, `epic` или `legendary`. Шанс предмета в кейсе равен `weight / сумма weight` этого кейса: в стартовых данных обычный предмет — 75, Кристалл — 25.
 
 ### `case_openings`
 

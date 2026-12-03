@@ -1,5 +1,5 @@
-import type { Queryable } from './db.ts';
-import { HttpError } from './http.ts';
+import type { Queryable } from '../storage/db.ts';
+import { HttpError } from '../http.ts';
 
 /** SQL-условие «бан действует сейчас» для таблицы users под псевдонимом alias. */
 export const banActive = (alias = 'users') =>

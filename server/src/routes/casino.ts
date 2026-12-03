@@ -4,7 +4,7 @@ import { getSlots, spinSlots } from '../casino/service.ts';
 import { rocketRules } from '../casino/rocket.ts';
 import { cashOutRocket, getRocket, placeRocketBet } from '../casino/rocket-room.ts';
 import { parse, requestIdSchema } from '../http.ts';
-import { auth, getAuth } from '../session.ts';
+import { auth, getAuth } from '../accounts/session.ts';
 
 const stakeSchema = z.object({
   amount: z.number({ error: 'Укажите сумму ставки' }).int('Ставка — целое число монет').min(1),

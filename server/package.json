@@ -1,6 +1,6 @@
 {
   "name": "scrumdrop-server",
-  "version": "0.1.0",
+  "version": "0.4.4",
   "private": true,
   "description": "Серверная часть ScrumDrop: аккаунты, кейсы, инвентарь, история и кошелёк",
   "type": "module",

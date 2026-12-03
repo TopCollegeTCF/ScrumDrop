@@ -1,11 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { launchCost, simulateFlight } from '../../../frontend/flight-engine.mjs';
+import { launchCost, simulateFlight } from '../../../shared/games/flight-engine.mjs';
 import { checkStake, createBet, findRequest, getBalance, getGame, settleBet } from '../casino/bets.ts';
-import { withTransaction } from '../db.ts';
+import { withTransaction } from '../storage/db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
-import { auth } from '../session.ts';
+import { auth } from '../accounts/session.ts';
 
 const request = z.object({ requestId: requestIdSchema });
 type Flight = { seed: number };

@@ -1,4 +1,4 @@
-import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=mine-balance';
+import {createRound,picks,ores,throwCost,blade,shaft} from '/shared/games/mine-engine.mjs?v=0.4.4';
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
@@ -42,11 +42,11 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=
     };
     atlas.src=url;
   }
-  loadAtlas('mine-materials.jpg',4,3,materials);
+  loadAtlas('assets/mine/mine-materials.jpg',4,3,materials);
   const chestTiles=[];
-  loadAtlas('mine-chests.png',2,1,chestTiles);
+  loadAtlas('assets/mine/mine-chests.png',2,1,chestTiles);
   const specialTiles=[];
-  loadAtlas('mine-specials.png',3,1,specialTiles);
+  loadAtlas('assets/mine/mine-specials.png',3,1,specialTiles);
   const bladeMaterials = [5, 1, 7, 8, 9, 10];
   const healthMeter=el('pick-health');
   const hearts=Array.from({length:10},()=>{

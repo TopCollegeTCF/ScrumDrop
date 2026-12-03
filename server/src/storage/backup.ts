@@ -21,7 +21,7 @@ import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import type { PoolClient } from 'pg';
 import { pool } from './db.ts';
-import { HttpError } from './http.ts';
+import { HttpError } from '../http.ts';
 
 export const BACKUP_MAGIC = 'SCRUMDROP-BACKUP 1';
 /** Не выгружаются: журнал миграций сверяется отдельно, сессии — входы с конкретного сервера. */

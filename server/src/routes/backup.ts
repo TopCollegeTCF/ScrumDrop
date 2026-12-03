@@ -11,11 +11,11 @@ import type { RequestHandler } from 'express';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { backupInfo, exportBackup, restoreBackup } from '../backup.ts';
+import { backupInfo, exportBackup, restoreBackup } from '../storage/backup.ts';
 import { config } from '../config.ts';
-import { pool } from '../db.ts';
+import { pool } from '../storage/db.ts';
 import { HttpError } from '../http.ts';
-import { auth } from '../session.ts';
+import { auth } from '../accounts/session.ts';
 import { invalidateCasesCache } from './cases.ts';
 
 export const backupRouter = Router();

@@ -16,11 +16,11 @@ import { parseArgs } from 'node:util';
 import bcrypt from 'bcryptjs';
 import type { z } from 'zod';
 import { config } from '../config.ts';
-import { isUniqueViolation, pool, withTransaction } from '../db.ts';
-import { runMigrations } from '../migrate.ts';
-import { closeRedis } from '../redis.ts';
+import { isUniqueViolation, pool, withTransaction } from '../storage/db.ts';
+import { runMigrations } from '../storage/migrate.ts';
+import { closeRedis } from '../storage/redis.ts';
 import { emailSchema, passwordSchema, usernameSchema } from '../routes/auth.ts';
-import { claimMainAdmin, MAIN_ADMIN_LOCK } from '../admins.ts';
+import { claimMainAdmin, MAIN_ADMIN_LOCK } from '../accounts/admins.ts';
 
 const USAGE = `Управление администраторами ScrumDrop
 

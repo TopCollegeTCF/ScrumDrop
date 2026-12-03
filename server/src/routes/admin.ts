@@ -6,13 +6,13 @@ import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { pool, withTransaction } from '../db.ts';
-import type { Queryable } from '../db.ts';
+import { pool, withTransaction } from '../storage/db.ts';
+import type { Queryable } from '../storage/db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
-import { auth } from '../session.ts';
+import { auth } from '../accounts/session.ts';
 import { backupRouter } from './backup.ts';
 import { INVENTORY_SELECT, toInventoryItem, type InventoryRow } from './inventory.ts';
-import { banActive } from '../users.ts';
+import { banActive } from '../accounts/users.ts';
 
 export const adminRouter = Router();
 

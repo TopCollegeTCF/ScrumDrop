@@ -2,12 +2,12 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { pool, withTransaction } from '../db.ts';
-import type { Queryable } from '../db.ts';
+import { pool, withTransaction } from '../storage/db.ts';
+import type { Queryable } from '../storage/db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
-import { REDIS_KEYS, redisDel, redisGet, redisSet } from '../redis.ts';
-import { auth } from '../session.ts';
-import { listSkins, pickVariant, skinFields, skinImage, skinView, type SkinRow } from '../skins.ts';
+import { REDIS_KEYS, redisDel, redisGet, redisSet } from '../storage/redis.ts';
+import { auth } from '../accounts/session.ts';
+import { listSkins, pickVariant, skinFields, skinImage, skinView, type SkinRow } from '../inventory/skins.ts';
 
 export const casesRouter = Router();
 

@@ -8,8 +8,8 @@
 //   5) сохраняем стол и увеличиваем version.
 // Порядок блокировок всегда «комната → игрок», поэтому взаимных блокировок нет.
 
-import { moveBetCoins, pool, withTransaction } from '../db.ts';
-import type { Queryable } from '../db.ts';
+import { moveBetCoins, pool, withTransaction } from '../storage/db.ts';
+import type { Queryable } from '../storage/db.ts';
 import { HttpError } from '../http.ts';
 import {
   addBot,

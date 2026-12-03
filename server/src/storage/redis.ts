@@ -4,7 +4,7 @@
 
 import { createHash } from 'node:crypto';
 import { createClient, type RedisClientType } from 'redis';
-import { config } from './config.ts';
+import { config } from '../config.ts';
 
 // Ключи изолированы по строке подключения: тестовая база не переиспользует
 // кэш рабочей (и наоборот), даже если оба процесса видят один Redis.

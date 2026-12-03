@@ -33,8 +33,8 @@ export function useTestServer() {
     process.env.AUTH_RATE_LIMIT = '1000';
     process.env.DEMO_TOP_UP = 'true';
 
-    const db = await import('../src/db.ts');
-    const { runMigrations } = await import('../src/migrate.ts');
+    const db = await import('../src/storage/db.ts');
+    const { runMigrations } = await import('../src/storage/migrate.ts');
     const { createApp } = await import('../src/app.ts');
     pool = db.pool;
     await runMigrations(pool);
@@ -49,7 +49,7 @@ export function useTestServer() {
   after(async () => {
     await new Promise((resolve) => server?.close(resolve));
     // Динамический импорт: конфиг должен увидеть тестовые переменные окружения.
-    await (await import('../src/redis.ts')).closeRedis();
+    await (await import('../src/storage/redis.ts')).closeRedis();
     await pool?.end();
     const admin = new pg.Client({ connectionString: withDb(baseUrl, 'postgres') });
     await admin.connect();

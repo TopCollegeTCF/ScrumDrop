@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Pool } from 'pg';
-import { config } from './config.ts';
+import { config } from '../config.ts';
 
 const LOCK_ID = 7_240_001; // pg_advisory_lock: две копии сервера не будут мигрировать одновременно
 

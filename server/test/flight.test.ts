@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { simulateFlight } from '../../frontend/flight-engine.mjs';
+import { simulateFlight } from '../../shared/games/flight-engine.mjs';
 import { ledgerMismatches, registered, useTestServer } from './harness.ts';
 
 useTestServer();

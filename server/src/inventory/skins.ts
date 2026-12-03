@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
-import type { Queryable } from './db.ts';
-import { HttpError } from './http.ts';
+import type { Queryable } from '../storage/db.ts';
+import { HttpError } from '../http.ts';
 
 export interface SkinRow {
   item_code: string;

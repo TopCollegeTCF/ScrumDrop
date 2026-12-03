@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { RequestHandler, Response } from 'express';
-import { config } from './config.ts';
-import { pool } from './db.ts';
-import type { Queryable } from './db.ts';
-import { HttpError } from './http.ts';
+import { config } from '../config.ts';
+import { pool } from '../storage/db.ts';
+import type { Queryable } from '../storage/db.ts';
+import { HttpError } from '../http.ts';
 import { banActive } from './users.ts';
 
 export interface Auth {

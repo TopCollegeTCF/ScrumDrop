@@ -1,7 +1,7 @@
 import pg from 'pg';
 import type { PoolClient } from 'pg';
-import { config } from './config.ts';
-import { HttpError } from './http.ts';
+import { config } from '../config.ts';
+import { HttpError } from '../http.ts';
 
 // BIGINT (суммы, id, count) приходят строкой; монеты далеко от 2^53, поэтому переводим в number.
 const INT8_OID = 20;

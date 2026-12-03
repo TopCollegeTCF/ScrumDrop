@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { simulateMine } from '../../frontend/mine-engine.mjs';
+import { simulateMine } from '../../shared/games/mine-engine.mjs';
 import { ledgerMismatches, Player, registered, useTestServer } from './harness.ts';
 
 useTestServer();

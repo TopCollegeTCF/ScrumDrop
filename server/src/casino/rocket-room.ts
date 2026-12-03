@@ -1,4 +1,4 @@
-import { withTransaction, type Queryable } from '../db.ts';
+import { withTransaction, type Queryable } from '../storage/db.ts';
 import { HttpError } from '../http.ts';
 import { checkStake, createBet, findRequest, getBalance, getGame, limits, settleBet, type BetRow, type Stake } from './bets.ts';
 import { multiplierAt, rocketRules, rollCrashMultiplier, timeToMultiplier } from './rocket.ts';

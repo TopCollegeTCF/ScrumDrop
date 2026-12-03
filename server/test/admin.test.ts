@@ -328,7 +328,7 @@ describe('роли и журналы', () => {
 describe('администраторы без консоли: ADMIN_USERS и admins.txt', () => {
   test('права получают только аккаунты, существовавшие на момент применения; действие в журнале', async () => {
     // Динамический импорт: конфиг сервера должен увидеть адрес временной базы (см. harness.ts).
-    const { grantConfiguredAdmins, parseAdminList } = await import('../src/admins.ts');
+    const { grantConfiguredAdmins, parseAdminList } = await import('../src/accounts/admins.ts');
     assert.deepEqual(parseAdminList('# админы\n Alice , bob@x.ru\n\nALICE # повтор\r\ncarol'), ['alice', 'bob@x.ru', 'carol']);
 
     const { player, user } = await registered('owner');
@@ -362,7 +362,7 @@ describe('администраторы без консоли: ADMIN_USERS и adm
     const { mkdtemp, readFile, writeFile, rm } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
     const path = await import('node:path');
-    const { watchAdminsFile } = await import('../src/admins.ts');
+    const { watchAdminsFile } = await import('../src/accounts/admins.ts');
     const dir = await mkdtemp(path.join(tmpdir(), 'scrumdrop-admins-'));
     const file = path.join(dir, 'admins.txt');
     const logs: string[] = [];
@@ -386,7 +386,7 @@ describe('администраторы без консоли: ADMIN_USERS и adm
 
 describe('администратор из секретов ADMIN_USERNAME, ADMIN_EMAIL, ADMIN_PASSWORD', () => {
   test('создаёт администратора, повторный старт ничего не меняет, вход — с паролем из секрета', async () => {
-    const { ensureSecretAdmin, parseSecretAdmin } = await import('../src/admins.ts');
+    const { ensureSecretAdmin, parseSecretAdmin } = await import('../src/accounts/admins.ts');
     const secret = parseSecretAdmin({ username: 'SecretBoss', email: 'Secret.Boss@Example.com', password: 'secret-horse-1' });
     assert.equal(secret.email, 'secret.boss@example.com');
 
@@ -408,7 +408,7 @@ describe('администратор из секретов ADMIN_USERNAME, ADMIN
   });
 
   test('новый ADMIN_PASSWORD заменяет пароль и закрывает прежние входы', async () => {
-    const { ensureSecretAdmin } = await import('../src/admins.ts');
+    const { ensureSecretAdmin } = await import('../src/accounts/admins.ts');
     const secret = { username: 'rotating-boss', email: 'rotating-boss@example.com', password: 'first-password' };
     await ensureSecretAdmin(secret);
     const boss = new Player();
@@ -422,7 +422,7 @@ describe('администратор из секретов ADMIN_USERNAME, ADMIN
   });
 
   test('логин или почта, занятые обычным игроком, прав не дают', async () => {
-    const { ensureSecretAdmin } = await import('../src/admins.ts');
+    const { ensureSecretAdmin } = await import('../src/accounts/admins.ts');
     const { player, user } = await registered('squatter');
     const { user: other } = await registered('other');
 
@@ -438,7 +438,7 @@ describe('администратор из секретов ADMIN_USERNAME, ADMIN
   });
 
   test('неполные или некорректные секреты — понятная ошибка без пароля в тексте', async () => {
-    const { parseSecretAdmin } = await import('../src/admins.ts');
+    const { parseSecretAdmin } = await import('../src/accounts/admins.ts');
     assert.throws(() => parseSecretAdmin({ username: 'boss', email: '', password: '' }), /ADMIN_EMAIL, ADMIN_PASSWORD/);
     assert.throws(() => parseSecretAdmin({ username: 'boss', email: 'boss@example.com', password: 'short' }), /ADMIN_PASSWORD: Пароль/);
     assert.throws(() => parseSecretAdmin({ username: 'b', email: 'boss@example.com', password: 'long-enough' }), /ADMIN_USERNAME/);
@@ -448,7 +448,7 @@ describe('администратор из секретов ADMIN_USERNAME, ADMIN
 
 describe('главный администратор', () => {
   test('первый администратор из секретов — главный; снять с него права нельзя', async () => {
-    const { ensureSecretAdmin, claimMainAdmin } = await import('../src/admins.ts');
+    const { ensureSecretAdmin, claimMainAdmin } = await import('../src/accounts/admins.ts');
     // В общей тестовой базе главный мог появиться в предыдущих тестах — тогда проверяем его.
     await ensureSecretAdmin({ username: 'main-boss', email: 'main-boss@example.com', password: 'main-horse-1' });
     const { rows } = await pool.query(`SELECT id FROM users WHERE is_main_admin`);
@@ -491,8 +491,8 @@ describe('бан и инвентарь игрока', () => {
     assert.equal(res.status, 200, JSON.stringify(res.data));
     assert.equal(res.data.user.ban.active, true);
     assert.equal(res.data.user.ban.reason, 'мультиаккаунт');
-    const days = (Date.parse(res.data.user.ban.until) - Date.now()) / 86_400_000;
-    assert.ok(days > 6.9 && days <= 7, String(days));
+    const { at, until } = res.data.user.ban;
+    assert.equal(Date.parse(until) - Date.parse(at), 7 * 86_400_000);
 
     assert.equal((await player.get('/me')).status, 401, 'открытая сессия закрыта');
     const login = await new Player().post('/auth/login', { login: username, password: 'correct-horse' });

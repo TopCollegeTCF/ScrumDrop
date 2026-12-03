@@ -6,6 +6,20 @@ import { api, ledgerMismatches, Player, pool, registered, useTestServer } from '
 
 useTestServer();
 
+test('сайт отдаёт ресурсы из HTML, общие движки и старые адреса кейсов', async () => {
+  const root = new URL('/', api);
+  const page = await fetch(root);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  const files = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map(match => match[1]!);
+  assert.ok(files.length > 0);
+  files.push('shared/games/mine-engine.mjs', 'shared/games/flight-engine.mjs', 'cases/0.jpg');
+  for (const file of files) {
+    const response = await fetch(new URL(file, root), { method: 'HEAD' });
+    assert.equal(response.status, 200, file);
+  }
+});
+
 describe('аккаунт', () => {
   test('регистрация: стартовые 100 монет, бонус в журнале и в bonuses, сразу вход', async () => {
     const player = new Player();

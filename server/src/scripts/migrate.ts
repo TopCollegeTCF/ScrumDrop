@@ -1,7 +1,7 @@
 // npm run db:migrate — применить миграции и справочники к DATABASE_URL.
-import { pool } from '../db.ts';
-import { runMigrations } from '../migrate.ts';
-import { closeRedis } from '../redis.ts';
+import { pool } from '../storage/db.ts';
+import { runMigrations } from '../storage/migrate.ts';
+import { closeRedis } from '../storage/redis.ts';
 import { invalidateCasesCache } from '../routes/cases.ts';
 
 try {

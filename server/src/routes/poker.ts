@@ -5,7 +5,7 @@ import { ROOM_RULES } from '../poker/room.ts';
 import * as rooms from '../poker/rooms-service.ts';
 import * as poker from '../poker/service.ts';
 import { POKER_RULES } from '../poker/session.ts';
-import { auth } from '../session.ts';
+import { auth } from '../accounts/session.ts';
 
 /**
  * Покер (техасский холдем против ботов) — /api/poker. Все методы требуют входа:

@@ -1,4 +1,4 @@
-import { pool, withTransaction, type Queryable } from '../db.ts';
+import { pool, withTransaction, type Queryable } from '../storage/db.ts';
 import { checkStake, createBet, findRequest, getBalance, getGame, limits, settleBet, summary, type BetRow, type Stake } from './bets.ts';
 import { playSlots, slotBonusSpins, slotLines, slotScatterCount, slotSymbols, type SlotResult } from './slots.ts';
 

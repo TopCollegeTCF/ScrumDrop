@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { pool } from '../db.ts';
+import { pool } from '../storage/db.ts';
 import { HttpError, parse } from '../http.ts';
-import { auth } from '../session.ts';
-import { getUserProfile } from '../users.ts';
+import { auth } from '../accounts/session.ts';
+import { getUserProfile } from '../accounts/users.ts';
 
 // Роутер монтируется в корень /api, поэтому вход проверяется в каждом обработчике (auth(res)),
 // а не через router.use — иначе 401 получали бы и чужие маршруты, например /api/cases.

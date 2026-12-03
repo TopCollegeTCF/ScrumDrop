@@ -1,4 +1,4 @@
-import { moveBetCoins, type Queryable } from '../db.ts';
+import { moveBetCoins, type Queryable } from '../storage/db.ts';
 import { HttpError } from '../http.ts';
 
 type GameCode = 'slots' | 'rocket' | 'minedrop' | 'flight';
