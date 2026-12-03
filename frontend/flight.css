@@ -3,8 +3,7 @@
 .flight-head h2 {margin:0}
 .flight p {color:#d0c6dc}
 .flight-stage {position:relative;background:#191129;border:1px solid #73548e;border-radius:12px;overflow:hidden}
-#flight-sky {display:block;width:100%;height:clamp(270px,40vw,390px);touch-action:none;cursor:pointer}
-#flight-sky:focus-visible {outline:2px solid #abef79;outline-offset:-3px}
+#flight-sky {display:block;width:100%;height:clamp(270px,40vw,390px)}
 .flight-hud {position:absolute;inset:10px 12px auto;pointer-events:none;color:#f6eeff;font:600 14px/1.5 system-ui;text-shadow:0 1px 3px #100b21}
 .flight-hud strong {color:#c3ff8f}
 #flight-status {margin:9px 0 0;font-size:.9rem}

@@ -5,15 +5,15 @@ const distance=document.querySelector('#flight-distance'), score=document.queryS
 const step=1/120, clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const deckStart=330, deckEnd=410, deckHeight=6;
 let launchSpeed, penalty=false;
-let plane, rings, active=false, heldKey=false, heldPointer=false, frame=0, last, remainder=0;
+let plane, rings, active=false, frame=0, last, remainder=0;
 let width=0,height=0,scale=1, ceiling=0, bonus=0, segment=0, flash=0, time=0;
 function reset(launch=false){
   launchSpeed=launch?20+Math.floor(Math.random()*13):25;
-  plane={x:0,y:34,vx:launchSpeed,vy:launchSpeed*.12,pitch:.055,turn:0};
-  rings=[{x:36,y:34,value:2}];
+  plane={x:0,y:7,vx:launchSpeed,vy:launchSpeed*.26,pitch:.35,turn:0};
+  rings=[{x:36,y:19+(Math.random()-.5)*14,value:2}];
   for(let x=72;x<=252;x+=36){
     const fork=x%72===0;
-    const y=clamp(rings.at(-1).y+(Math.random()-.55)*16,17,48);
+    const y=(x===72 ? 35 : x===252 ? 36 : 41)+(Math.random()-.5)*18;
     const values=fork?[2,3]:[2,3,5];
     rings.push({x,y,fork,value:values[Math.floor(Math.random()*values.length)]});
   }
@@ -22,16 +22,17 @@ function reset(launch=false){
 function points(){return Math.floor(plane.x)+bonus}
 function hud(){
   distance.textContent=plane.x<deckStart?'До палубы '+Math.ceil(deckStart-plane.x)+' м':'Палуба · '+Math.max(0,Math.ceil(deckEnd-plane.x))+' м';
-  if(active && plane.x>=deckStart-75 && flash===0)status.textContent='Заход на посадку · снижайся к зелёной полосе';
+  if(active && plane.x>=deckStart-75 && flash===0)status.textContent='Заход на посадку';
   score.textContent=points()+' очков';
 }
 function finish(message){
-  active=false;heldKey=heldPointer=false;start.disabled=false;start.textContent='Ещё полёт';
+  active=false;start.disabled=false;start.textContent='Ещё полёт';
   status.textContent=message+' Дистанция '+Math.floor(plane.x)+' м · '+points()+' очков.';
 }
 function advance(dt){
   const p=plane, speed=Math.hypot(p.vx,p.vy), path=Math.atan2(p.vy,p.vx);
-  const target=heldKey||heldPointer ? .34 : -.23;
+  // После старта самолёт набирает высоту, выравнивается и планирует к палубе.
+  const target=p.x<75 ? .39 : p.x<210 ? .015 : -.30;
   p.turn+=((target-p.pitch)*8-p.turn*4)*dt;
   p.pitch+=p.turn*dt;
   const alpha=clamp(p.pitch-path,-.8,.8);
@@ -105,6 +106,11 @@ function draw(){
     ctx.fillStyle=i%4?'#a4dfee70':'#ffddae95';
     ctx.fillRect(x,ground+3+(i*31)%(height-ground-2),6+i%15,1.5);
   }
+  const runwayEnd=sx+(5-plane.x)*scale;
+  if(runwayEnd>0){
+    ctx.fillStyle='#29283e';ctx.fillRect(0,ground-deckHeight*scale,runwayEnd,deckHeight*scale);
+    ctx.fillStyle='#c2ff86';ctx.fillRect(0,ground-deckHeight*scale,runwayEnd,2);
+  }
   const shipX=sx+(deckStart-plane.x)*scale;
   if(shipX<width){
     ctx.save();ctx.translate(shipX,ground);ctx.scale(scale,scale);
@@ -159,18 +165,13 @@ function tick(t){
   hud();draw();if(active)frame=requestAnimationFrame(tick);
 }
 function resume(){
-  cancelAnimationFrame(frame);last=undefined;heldPointer=heldKey=false;
+  cancelAnimationFrame(frame);last=undefined;
   if(active&&!document.hidden&&location.hash==='#games')frame=requestAnimationFrame(tick);
 }
 start.onclick=()=>{
   reset(true);active=true;start.disabled=true;status.textContent='Скорость запуска · '+launchSpeed+' м/с';hud();draw();
-  canvas.focus({preventScroll:true});resume();
+  resume();
 };
-canvas.onkeydown=e=>{if(['Space','ArrowUp'].includes(e.code)){e.preventDefault();heldKey=true}};
-canvas.onkeyup=e=>{if(['Space','ArrowUp'].includes(e.code)){e.preventDefault();heldKey=false}};
-canvas.onblur=()=>{heldKey=heldPointer=false};
-canvas.onpointerdown=e=>{if(active&&e.isPrimary){canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);heldPointer=true}};
-canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=()=>{heldPointer=false};
 document.addEventListener('visibilitychange',resume);window.addEventListener('hashchange',resume);
 reset();hud();
 new ResizeObserver(()=>{
