@@ -56,6 +56,8 @@ db/              миграции и справочники PostgreSQL
 
 Слои, правила зависимостей и каталог событий — в [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), история изменений — в [CHANGELOG.md](CHANGELOG.md).
 
+Баланс «Шахты» меняется в [shared/games/mine-engine.mjs](shared/games/mine-engine.mjs): этот движок считает выплату на сервере и рисует бросок в браузере ([minedrop.js](frontend/js/features/minedrop/minedrop.js)). При изменении экспортов движка обновите файл типов `.d.mts` рядом с ним.
+
 ## База данных
 
 Схема PostgreSQL, стартовые игры и инструкция запуска — в [db/README.md](db/README.md).

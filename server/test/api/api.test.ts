@@ -6,6 +6,20 @@ import { api, ledgerMismatches, Player, pool, registered, useTestServer } from '
 
 useTestServer();
 
+test('сайт отдаёт ресурсы из HTML, общие движки и старые адреса кейсов', async () => {
+  const root = new URL('/', api);
+  const page = await fetch(root);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  const files = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map(match => match[1]!);
+  assert.ok(files.length > 0);
+  files.push('shared/games/mine-engine.mjs', 'shared/games/flight-engine.mjs', 'cases/0.jpg');
+  for (const file of files) {
+    const response = await fetch(new URL(file, root), { method: 'HEAD' });
+    assert.equal(response.status, 200, file);
+  }
+});
+
 describe('аккаунт', () => {
   test('регистрация: стартовые 100 монет, бонус в журнале и в bonuses, сразу вход', async () => {
     const player = new Player();
@@ -323,6 +337,49 @@ describe('апгрейдер, кошелёк, мини-игра', () => {
     const inventory = (await player.get('/inventory')).data.items;
     assert.ok(inventory.every((row: { id: number }) => !sourceIds.includes(row.id)));
     assert.equal(inventory.length, result.data.won ? 1 : 0);
+  });
+
+  test('групповая продажа не продаёт чужие и новые предметы и начисляет монеты один раз', async () => {
+    const { player } = await registered();
+    const { player: other } = await registered('bulkother');
+    const open = (client: Player, count: number) => client.post('/cases/orbit/open', { count, requestId: randomUUID() });
+    const batch = await open(player, 4);
+    const foreign = await open(other, 1);
+    assert.equal(batch.status, 201);
+    assert.equal(foreign.status, 201);
+    const [first, second, third, fourth] = batch.data.openings;
+    const ids = [first.inventoryItemId, second.inventoryItemId];
+    const path = '/inventory/sell';
+
+    const invalid = await player.post(path, {
+      requestId: randomUUID(), inventoryItemIds: [first.inventoryItemId, foreign.data.opening.inventoryItemId],
+    });
+    assert.equal(invalid.status, 404);
+    assert.equal((await player.get('/inventory')).data.items.length, 4);
+
+    const requestId = randomUUID();
+    const [sale, retry] = await Promise.all([
+      player.post(path, { requestId, inventoryItemIds: ids }),
+      player.post(path, { requestId, inventoryItemIds: [...ids].reverse() }),
+    ]);
+    assert.equal(sale.status, 200);
+    assert.equal(retry.status, 200);
+    assert.notEqual(sale.data.repeated, retry.data.repeated);
+    assert.deepEqual(sale.data.soldIds, ids);
+    assert.equal(sale.data.balance, batch.data.balance + first.item.price + second.item.price);
+    assert.equal(retry.data.balance, sale.data.balance);
+
+    const fresh = await open(player, 1);
+    assert.equal(fresh.status, 201);
+    const all = await player.post(path, { requestId: randomUUID(), throughId: fourth.inventoryItemId });
+    assert.equal(all.status, 200);
+    assert.deepEqual(all.data.soldIds, [third.inventoryItemId, fourth.inventoryItemId]);
+    assert.equal(all.data.price, third.item.price + fourth.item.price);
+    assert.equal(all.data.balance, fresh.data.balance + all.data.price);
+    const inventory = await player.get('/inventory');
+    assert.deepEqual(inventory.data.items.map((row: { id: number }) => row.id), [fresh.data.opening.inventoryItemId]);
+    assert.equal((await other.get('/inventory')).data.items.length, 1);
+    assert.equal(await ledgerMismatches(), 0);
   });
 
   test('монеты в апгрейде повышают стоимость ставки и списываются один раз даже при повторе', async () => {

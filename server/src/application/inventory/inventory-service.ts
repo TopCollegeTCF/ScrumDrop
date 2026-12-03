@@ -1,4 +1,4 @@
-// Инвентарь: коллекция игрока, продажа скинов, Апгрейдер и история открытий.
+// Инвентарь: коллекция игрока, продажа скинов (по одному и группой), Апгрейдер и история открытий.
 import { config } from '../../core/config.ts';
 import { AppError } from '../../core/errors.ts';
 import { rollUpgrade, skinView, upgradeChance, type SkinRow } from '../../domain/skins/variants.ts';
@@ -119,6 +119,18 @@ async function ownedItems(db: Queryable, userId: number, ids: number[]) {
   return rows;
 }
 
+/** Удаляет предметы, начисляет их цену и пишет одну запись в журнал. */
+async function sellItems(db: Queryable, userId: number, balance: number, rows: InventoryRow[]) {
+  const soldIds = rows.map(row => row.id);
+  const price = rows.reduce((sum, row) => sum + (row.skin_price ?? 5), 0);
+  const updatedBalance = balance + price;
+  await db.query('DELETE FROM inventory_items WHERE user_id = $1 AND id = ANY($2::bigint[])', [userId, soldIds]);
+  await db.query('UPDATE users SET balance = $2 WHERE id = $1', [userId, updatedBalance]);
+  await db.query(`INSERT INTO transactions (user_id, type, amount, balance_after) VALUES ($1, 'skin_sell', $2, $3)`,
+    [userId, price, updatedBalance]);
+  return { price, soldIds, balance: updatedBalance };
+}
+
 async function grantSkin(db: Queryable, userId: number, item: Awaited<ReturnType<typeof getVariant>>) {
   const { rows: [row] } = await db.query<{ id: number }>(
     'INSERT INTO inventory_items (user_id, item_id, skin_variant_code) VALUES ($1, $2, $3) RETURNING id',
@@ -135,14 +147,31 @@ export async function upgraderCatalog() {
 /** Продать скин за его цену; повтор с тем же requestId вернёт прежний результат. */
 export async function sellItem(userId: number, id: number, requestId: string) {
   return skinOperation(userId, requestId, 'sell', { id }, async (db, balance) => {
-    const [row] = await ownedItems(db, userId, [id]);
-    const price = row!.skin_price ?? 5;
-    await db.query('DELETE FROM inventory_items WHERE id = $1', [id]);
-    const updatedBalance = balance + price;
-    await db.query('UPDATE users SET balance = $2 WHERE id = $1', [userId, updatedBalance]);
-    await db.query(`INSERT INTO transactions (user_id, type, amount, balance_after) VALUES ($1, 'skin_sell', $2, $3)`,
-      [userId, price, updatedBalance]);
-    return { data: { price, item: skinView(row!) }, balance: updatedBalance };
+    const rows = await ownedItems(db, userId, [id]);
+    const sale = await sellItems(db, userId, balance, rows);
+    return { data: { price: sale.price, item: skinView(rows[0]!) }, balance: sale.balance };
+  });
+}
+
+/**
+ * Продать несколько скинов одной операцией: список id (до 5, например выпавшие из кейса)
+ * или все предметы игрока с id не больше throughId — предметы, полученные позже, не затрагиваются.
+ */
+export async function sellMany(
+  userId: number,
+  { requestId, ...payload }: { requestId: string } & ({ inventoryItemIds: number[] } | { throughId: number }),
+) {
+  if ('inventoryItemIds' in payload) payload.inventoryItemIds.sort((a, b) => a - b);
+  return skinOperation(userId, requestId, 'sell', payload, async (db, balance) => {
+    const rows = 'inventoryItemIds' in payload
+      ? await ownedItems(db, userId, payload.inventoryItemIds)
+      : (await db.query<InventoryRow>(
+        `${INVENTORY_SELECT} WHERE ii.user_id = $1 AND ii.id <= $2 ORDER BY ii.id FOR UPDATE OF ii`,
+        [userId, payload.throughId],
+      )).rows;
+    if (!rows.length) throw new AppError(404, 'item_not_found', 'В инвентаре нет предметов для продажи');
+    const sale = await sellItems(db, userId, balance, rows);
+    return { data: { price: sale.price, soldIds: sale.soldIds }, balance: sale.balance };
   });
 }
 

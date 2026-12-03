@@ -154,6 +154,7 @@ server/src/
 |---|---|---|
 | GET 🔒 | `/api/inventory` | `{ items: [{ id, item, case, upgradeLevel, canUpgrade, acquiredAt }], summary: [{ code, name, rarity, upgradeLevel, count }] }` |
 | POST 🔒 | `/api/inventory/:id/sell` | Принимает `{ requestId }`. Возвращает `{ price, item, balance, repeated }`. |
+| POST 🔒 | `/api/inventory/sell` | Продажа нескольких скинов одной операцией. Принимает `{ requestId, inventoryItemIds }` (до 5 разных id) или `{ requestId, throughId }` — все предметы игрока с id не больше `throughId`, полученные позже не продаются. Возвращает `{ price, soldIds, balance, repeated }`. |
 | GET 🔒 | `/api/upgrader/catalog` | `{ variants }`, каталог целей для Апгрейдера |
 | POST 🔒 | `/api/upgrader` | Принимает `{ sourceIds, variantCode, requestId, coinAmount? }` с 1–6 предметами. Возвращает `{ won, roll, chanceBps, coinAmount, target, inventoryItemId, balance, repeated }`. |
 | GET 🔒 | `/api/history?limit=50&before=<id>` | `{ openings: [opening], nextBefore }`, новые сверху |

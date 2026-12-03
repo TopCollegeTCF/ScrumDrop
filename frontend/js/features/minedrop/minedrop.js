@@ -9,12 +9,19 @@ import { events } from '../../core/events.js';
   const countInput=el('mine-count');
   function preview(){
     round=createRound(0,Number(el('mine-aim').value),Number(countInput.querySelector(':checked').value));
-    camera=0;phase='idle';
-    updatePrice();updateHud();render();
+    camera=0;phase='idle';el('mine-status').textContent='';
+    showRules();updatePrice();updateHud();render();
   }
   function updatePrice(){
     el('mine-start').textContent='Бросить · '+throwCost(Number(countInput.querySelector(':checked').value)).toLocaleString('ru-RU')+' монет';
   }
+  function showRules(){
+    const {percent,hardRows,obsidianFrom,noBenchFrom,chestRow}=round;
+    el('mine-rules').textContent='На глубине '+(chestRow+1)+' м находятся сундуки. С '+obsidianFrom+' м обсидиан встречается вдвое чаще, с '+noBenchFrom+' м нет верстаков. '+
+      (hardRows?'С '+(chestRow-hardRows+1)+' м удар по породе расходует 2 HP. ':'')+
+      'За добычу начисляется '+percent+'% базовых очков с округлением общей суммы до умножения сундуком.';
+  }
+  showRules();
   countInput.onchange=preview;
   let width, height, unit, request, previous, accumulator=0, roll=0;
   let best=Number(localStorage.getItem('scrumdrop-shaft-best-v1')) || 0;
@@ -85,7 +92,6 @@ import { events } from '../../core/events.js';
   };
   function finish(){
     phase='done';best=Math.max(best,payout);localStorage.setItem('scrumdrop-shaft-best-v1',best);
-    el('mine-status').textContent=round.status+' Начислено монет: '+payout+'.';
     el('mine-start').disabled=false;countInput.disabled=false;updatePrice();el('mine-aim').disabled=false;
     scheduleAuto();updateHud();
   }
@@ -240,15 +246,15 @@ import { events } from '../../core/events.js';
     ctx.restore();
   }
   function launch(){
-    phase='fall';el('mine-status').textContent=round.status;updateHud();
+    phase='fall';updateHud();
   }
   function physics(dt){
     round.step();
-    if(!round.done)camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-1.6))-camera)*(1-Math.exp(-7*dt));
+    if(!round.done)camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-.7))-camera)*(1-Math.exp(-7*dt));
     if(round.done){
       if(round.opened>=0 && unit>0)camera=round.chestRow+2-height/unit*.48;
       finish();
-    }else if(round.status!==el('mine-status').textContent)el('mine-status').textContent=round.status;
+    }
   }
   function frame(t) {
     request=0;
@@ -289,7 +295,7 @@ import { events } from '../../core/events.js';
     }
     camera=roll=accumulator=0;phase='roll';
     el('mine-tool').textContent='Выбор кирки';
-    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
+    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='';updateHud();resume();
   };
   el('mine-start').onclick=startThrow;
   canvas.onclick=event=>{

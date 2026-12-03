@@ -1,4 +1,4 @@
-// /api/inventory, /api/upgrader, /api/history — коллекция, продажа, Апгрейдер, история открытий.
+// /api/inventory, /api/upgrader, /api/history — коллекция, продажа (по одному и группой), Апгрейдер, история открытий.
 import { Router } from 'express';
 import { z } from 'zod';
 import { parse, requestIdSchema } from '../../core/validation.ts';
@@ -6,6 +6,7 @@ import {
   listInventory,
   listOpenings,
   sellItem,
+  sellMany,
   upgrade,
   upgradeLegacyItem,
   upgraderCatalog,
@@ -18,6 +19,13 @@ export const inventoryRouter = Router();
 const idSchema = z.coerce.number({ error: 'Некорректный id' }).int('Некорректный id').positive('Некорректный id');
 const variantCode = z.string().regex(/^[a-z0-9_]{1,64}$/);
 const sellOrder = z.object({ requestId: requestIdSchema });
+const bulkSellOrder = z.union([
+  sellOrder.extend({
+    inventoryItemIds: z.array(z.number().int().positive()).min(1).max(5)
+      .refine(ids => new Set(ids).size === ids.length, 'Предметы не должны повторяться'),
+  }),
+  sellOrder.extend({ throughId: z.number().int().positive() }),
+]);
 const upgradeOrder = sellOrder.extend({
   variantCode,
   coinAmount: z.number().int().nonnegative().default(0),
@@ -53,6 +61,11 @@ inventoryRouter.post('/inventory/:id/sell', async (req, res) => {
   const id = parse(idSchema, req.params.id);
   const { requestId } = parse(sellOrder, req.body);
   res.json(await sellItem(userId, id, requestId));
+});
+
+/** POST /api/inventory/sell — продать несколько скинов: inventoryItemIds (до 5) или все до throughId. */
+inventoryRouter.post('/inventory/sell', async (req, res) => {
+  res.json(await sellMany(auth(res).userId, parse(bulkSellOrder, req.body)));
 });
 
 /** POST /api/upgrader — попытка апгрейда. */

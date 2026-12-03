@@ -3,6 +3,9 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="css/main.css"><link rel="stylesheet" href="css/casino.css"><link rel="stylesheet" href="css/poker.css"><link rel="stylesheet" href="css/rocket.css"><link rel="stylesheet" href="css/admin.css"><link rel="stylesheet" href="css/skins.css"><link rel="stylesheet" href="css/mine.css"><link rel="stylesheet" href="css/flight.css"></head>
 <body>
 <svg class="site-icons" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="icon-lightning" viewBox="0 0 24 24">
+      <path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/>
+    </symbol>
     <symbol id="icon-catalog" viewBox="0 0 20 20">
       <rect x="2.5" y="6.25" width="15" height="10" rx="2"/>
       <path d="M7 6.25V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.25M2.5 10.75h15m-9-.35v2h3v-2"/>
@@ -46,7 +49,7 @@
       <path d="M4.4 16.3v-.8a3.7 3.7 0 0 1 3.7-3.7h3.8a3.7 3.7 0 0 1 3.7 3.7v.8"/>
     </symbol>
 </svg>
-<header><div class="bar"><a class="brand" id="home-link" href="#" aria-label="ScrumDrop — главная">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
+<header><div class="bar"><a class="brand" id="home-link" href="#" aria-label="ScrumDrop — главная"><img src="assets/brand/scrumdrop-logo.png" alt="" width="288" height="192">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
   <a href="#catalog"><svg class="nav-icon" aria-hidden="true"><use href="#icon-catalog"/></svg> Кейсы</a>
   <a href="#games"><svg class="nav-icon" aria-hidden="true"><use href="#icon-games"/></svg> Мини-игры</a>
   <a href="#upgrade"><svg class="nav-icon nav-icon-upgrade" aria-hidden="true"><use href="#icon-upgrade"/></svg> Апгрейдер</a>
@@ -83,12 +86,21 @@
 </div>
 <article class="account-card mine" id="mine">
 <div class="mine-header"><h2>Шахта «Разлом»</h2><div class="mine-actions"><fieldset id="mine-count"><legend>Кирок в броске</legend><label><input type="radio" name="tool-count" value="1" checked><span>1</span></label><label><input type="radio" name="tool-count" value="2"><span>2</span></label><label><input type="radio" name="tool-count" value="3"><span>3</span></label><label><input type="radio" name="tool-count" value="4"><span>4</span></label><label><input type="radio" name="tool-count" value="5"><span>5</span></label></fieldset><label class="auto-throw"><input type="checkbox" id="mine-auto"> Автобросок</label><button class="cta cta-green" type="button" id="mine-start">Бросить кирку · 500 монет</button></div></div>
-<details class="game-help"><summary>Как играть</summary><p>Нажми на столбец шахты или передвинь руку и нажми «Бросить кирку». Первая кирка стоит 500 монет, каждая следующая вдвое дороже. Все выбранные кирки падают одновременно и добывают очки вместе. В конце раунда каждое итоговое очко приносит одну монету. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки. Динамит расчищает круг диаметром 4 блока. Верстак повышает редкость кирки на одну ступень и полностью восстанавливает прочность. С глубины 9 м встречается обсидиан — 14 прочности и 180 очков. Чем глубже, тем чаще встречается твёрдая порода. Каждая выбранная кирка добавляет 25 м глубины. На дне восемь сундуков: в центре ×2–×3, у краёв ×8–×10. Первый, которого коснётся кирка, умножит все очки броска (×2–×8 или ×10) и завершит раунд.</p></details>
+<details class="game-help"><summary>Как играть</summary><p>Нажми на столбец шахты или передвинь руку и нажми «Бросить кирку». Первая кирка стоит 500 монет, каждая следующая вдвое дороже. Все выбранные кирки падают одновременно и добывают очки вместе. В конце раунда каждое итоговое очко приносит одну монету. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки. Динамит расчищает круг диаметром 4 блока и отбрасывает ближайшие кирки. Только кирка, задевшая динамит, теряет 10 HP. Верстак повышает редкость кирки на одну ступень и полностью восстанавливает прочность. С глубины 9 м встречается обсидиан — 14 прочности и 180 базовых очков. Чем глубже, тем чаще встречается твёрдая порода. Каждая выбранная кирка добавляет 25 м глубины. На дне восемь сундуков: в центре ×2–×3, у краёв ×8–×10. Первый, которого коснётся кирка, умножит все очки броска (×2–×8 или ×10) и завершит раунд.</p><p id="mine-rules"></p></details>
 <div class="shaft-frame"><div class="shaft-meter"><b id="mine-tool">Кирка</b><span id="mine-hp">— HP</span><span id="pick-health" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-label="Прочность кирки"></span></div>
+<div class="shaft-stats"><span><svg class="depth-chest" viewBox="0 0 18 16" aria-hidden="true" shape-rendering="crispEdges">
+<path fill="#241421" d="M1 1h16v1h1v13H0V2h1z"/>
+<path fill="#a64e1b" d="M1 3h16v4H1zm0 5h16v6H1z"/>
+<path fill="#ffbf4b" d="M2 2h14v1H2zM1 3h16v1H1zm0 5h16v1H1z"/>
+<path fill="#e2872d" d="M1 4h16v2H1zm0 5h16v2H1z"/>
+<path fill="#74301a" d="M1 13h16v1H1zm0-2h16v1H1z"/>
+<path fill="#493342" d="M2 3h2v4H2zm12 0h2v4h-2zM2 8h2v6H2zm12 0h2v6h-2zM6 6h6v5H6z"/>
+<path fill="#ffe58e" d="M7 6h4v4H7z"/><path fill="#fffadd" d="M7 6h4v1H7z"/><path fill="#643317" d="M8 8h2v2H8z"/>
+</svg>Глубина <b id="mine-depth">0 / 25 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
+<p id="mine-status" role="status"></p>
 <canvas id="shaft" width="480" height="460" aria-label="Шахта шириной восемь блоков"></canvas>
 <div class="shaft-console"><label class="aim"><input id="mine-aim" aria-label="Место броска" type="range" min="0.5" max="7.5" step="0.01" value="3.5"><span class="aim-hand" aria-hidden="true">🖐️</span></label>
-<div class="shaft-stats"><span>Глубина <b id="mine-depth">0 / 25 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
-<p id="mine-status" role="status">Кирка готова к броску.</p></div></div>
+</div></div>
 </article>
 <article class="account-card flight" id="flight" hidden>
 <div class="flight-head"><h2>Самолёт «Вираж»</h2><div class="mine-actions"><label class="auto-throw"><input type="checkbox" id="flight-auto"> Автополёт</label><button class="cta cta-green" type="button" id="flight-start">Начать полёт · 300 монет</button></div></div>
@@ -101,7 +113,12 @@
 <p id="reaction-record"></p></article></section>
 <section class="wrap activity" id="upgrade" hidden>
   <div class="game-heading upgrade-heading">
-    <button class="upgrade-gear" type="button" id="upgrade-gear" aria-label="Настройки Апгрейдера" title="Настройки Апгрейдера" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
+    <div class="upgrade-heading-controls">
+      <button class="upgrade-gear" type="button" id="upgrade-gear" aria-label="Настройки Апгрейдера" title="Настройки Апгрейдера" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
+      <button class="quick-spin" type="button" id="upgrade-fast" aria-label="Быстрая прокрутка" aria-pressed="false" title="Быстрая прокрутка ×15">
+        <svg aria-hidden="true"><use href="#icon-lightning"/></svg>
+      </button>
+    </div>
     <h1 tabindex="-1"><span class="matrix">Апгрейдер</span></h1>
     <button class="guide-trigger" type="button" data-guide="upgrade">Правила игры</button>
   </div>
@@ -123,6 +140,10 @@
           <div class="upgrade-wheel-label"><output id="upgrade-percent">—</output><span id="upgrade-wheel-caption">Шанс</span></div>
         </div>
         <button type="submit" class="cta" id="upgrade-submit" disabled>Улучшить</button>
+        <div class="upgrade-speeds" role="group" aria-label="Скорость стрелки">
+          <button type="button" data-speed="normal" aria-pressed="true">Обычная</button>
+          <button type="button" data-speed="thrill" aria-pressed="false">Азартная</button>
+        </div>
         <p id="upgrade-status" class="skin-status" role="status"></p>
       </form>
       <section class="upgrade-summary upgrade-goal" aria-labelledby="upgrade-target-title">
@@ -292,8 +313,11 @@
 <a href="#account">Обзор</a><a href="#account/inventory">Инвентарь</a><a href="#account/history">История кейсов</a><a href="#account/games">История игр</a><a href="#account/top-ups">Пополнения</a><a href="#account/settings">Настройки</a></nav></aside>
 <div class="profile-main">
 <section class="account-card" id="overview"><h1 id="account-title" tabindex="-1">Личный <span class="matrix">кабинет</span></h1>
-<dl class="metrics"><div><dt>Баланс</dt><dd><span id="coins"></span> <small id="coins-unit">монет</small></dd><button id="top-up" class="top-up top-up-main" type="button"><span aria-hidden="true">+</span> Пополнить</button><a class="top-up-history-link" href="#account/top-ups">История пополнений</a></div><div><dt>Открыто кейсов</dt><dd id="opened"></dd></div><div><dt>Видов предметов</dt><dd id="unique"></dd></div></dl></section>
-<section class="account-card" id="inventory-panel"><h2>Инвентарь</h2><p id="inventory-status" class="skin-status" role="status"></p><div id="bag" class="skin-grid"></div></section>
+<dl class="metrics"><div><dt>Баланс</dt><dd><span id="coins"></span> <small id="coins-unit">монет</small></dd><button id="top-up" class="top-up" type="button">Пополнить</button><a class="top-up-history-link" href="#account/top-ups">История пополнений</a></div><div><dt>Открыто кейсов</dt><dd id="opened"></dd></div><div><dt>Видов предметов</dt><dd id="unique"></dd></div></dl></section>
+<section class="account-card" id="inventory-panel">
+  <div class="inventory-heading"><h2>Инвентарь</h2><button type="button" class="skin-card-action" id="inventory-sell-all" hidden>Продать все предметы</button></div>
+  <p id="inventory-status" class="skin-status" role="status"></p><div id="bag" class="skin-grid"></div>
+</section>
 <section class="account-card" id="history-panel"><h2>История открытий</h2><div id="log"></div></section>
 <section class="account-card game-history" id="game-history-panel" hidden>
   <h2>История игр</h2>
@@ -508,9 +532,20 @@
   </div>
   <h2 id="name"></h2>
   <div class="case-actions">
-    <label>Открытий<select id="case-count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-    <button type="button" class="cta" id="buy">Открыть</button>
+    <div class="case-count-field">
+      <span id="case-count-label">Открытий</span>
+      <details id="case-count">
+        <summary aria-labelledby="case-count-label case-count-value"><span id="case-count-value">1</span></summary>
+        <div id="case-count-options" class="case-count-options" role="group" aria-label="Количество открытий"></div>
+      </details>
+    </div>
+    <button type="button" class="cta" id="buy" aria-describedby="case-affordability">Открыть</button>
+    <button type="button" class="quick-spin" id="case-fast" aria-label="Быстрое открытие" aria-pressed="false" title="Быстрое открытие">
+      <svg aria-hidden="true"><use href="#icon-lightning"/></svg>
+    </button>
   </div>
+  <p id="case-affordability" class="case-affordability" hidden></p>
+  <button type="button" class="skin-card-action" id="case-sell-all" hidden>Продать всё</button>
   <p id="result" role="status"></p>
   <div id="case-results" class="skin-grid"></div>
   <h3>Содержимое кейса</h3>
@@ -520,8 +555,6 @@
   <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
   <h2 id="upgrade-settings-title">Настройки Апгрейдера</h2>
   <form id="upgrade-settings-form">
-    <label for="upgrade-speed">Скорость стрелки</label>
-    <select id="upgrade-speed"><option value="fast">Быстро</option><option value="normal">Средне</option><option value="slow">Медленно</option></select>
     <fieldset>
       <legend>Шесть кнопок шанса</legend>
       <p>Укажи значения от 1% до 85%.</p>

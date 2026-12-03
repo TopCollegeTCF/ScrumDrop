@@ -2,7 +2,6 @@
 import { SD } from '../../core/context.js';
 import { events } from '../../core/events.js';
 import { registerSection } from '../../core/sections.js';
-
 const $ = id => document.getElementById(id);
 const make = (tag, text = '', className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 const format = new Intl.NumberFormat('ru-RU');
@@ -56,7 +55,8 @@ function skinCard(skin, options = {}) {
   const detail = make('div', '', 'skin-detail');
   const model = make('small', skin.model || 'Предмет коллекции', 'skin-model');
   const name = make('strong', skin.name, 'skin-name');
-  detail.append(model, name, make('span', rarities[skin.rarity], 'skin-rarity'));
+  detail.append(model, name);
+  if (rarities[skin.rarity]) detail.append(make('span', rarities[skin.rarity], 'visually-hidden'));
   if (skin.wear) {
     const condition = make('div', '', 'skin-condition');
     const wear = make('span', skin.wear, 'skin-wear');
@@ -70,6 +70,7 @@ function skinCard(skin, options = {}) {
   if (action) {
     const button = make('button', action.label, 'skin-card-action');
     button.type = 'button';
+    button.disabled = Boolean(action.disabled);
     button.addEventListener('click', action.run);
     detail.append(button);
   }
@@ -79,29 +80,74 @@ function skinCard(skin, options = {}) {
 
 const detail = $('detail');
 const caseCount = $('case-count');
+const countSummary = caseCount.querySelector('summary');
 const buy = $('buy');
+const quickCase = $('case-fast');
+const caseSellAll = $('case-sell-all');
+const caseStatus = $('result');
 const reel = $('case-reel');
 let currentCase;
+let count = 1;
 let opening = false;
+let caseSaleBusy = false;
+let caseOpenings = [];
 let reelAnimations = [];
+const countOptions = Array.from({ length: 5 }, (_, index) => {
+  const option = make('button', String(index + 1));
+  option.type = 'button';
+  option.onclick = () => {
+    count = index + 1;
+    caseCount.open = false;
+    refreshCaseButton();
+    countSummary.focus();
+  };
+  $('case-count-options').append(option);
+  return option;
+});
 
 function refreshCaseButton() {
   if (!currentCase) return;
-  buy.textContent = SD.user ? `Открыть за ${coins(currentCase.price * Number(caseCount.value))}` : 'Войти, чтобы открыть';
+  const user = SD.user;
+  const balance = user?.balance ?? 0;
+  const cost = currentCase.price * count;
+  const shortfall = user ? Math.max(0, cost - balance) : 0;
+  const busy = opening || caseSaleBusy;
+  const affordability = $('case-affordability');
+  $('case-count-value').textContent = count;
+  countOptions.forEach((option, index) => {
+    const quantity = index + 1;
+    const price = currentCase.price * quantity;
+    const unavailable = user && balance < price;
+    option.toggleAttribute('data-unaffordable', Boolean(unavailable));
+    option.setAttribute('aria-pressed', String(quantity === count));
+    option.setAttribute('aria-label', `${quantity} · ${coins(price)}${unavailable ? ' · Не хватает монет' : ''}`);
+    option.title = unavailable ? `Не хватает ${coins(price - balance)}` : coins(price);
+  });
+  affordability.hidden = !shortfall || opening;
+  affordability.textContent = shortfall ? `Не хватает ${coins(shortfall)}` : '';
+  buy.textContent = user ? `Открыть за ${coins(cost)}` : 'Войти, чтобы открыть';
+  buy.toggleAttribute('data-unaffordable', Boolean(shortfall));
+  buy.disabled = busy || shortfall > 0;
+  quickCase.disabled = busy;
+  caseCount.inert = busy;
+  if (busy) caseCount.open = false;
+  $('case-close').disabled = busy;
 }
 
 function openCase(box) {
-  if (opening) return;
+  if (opening || caseSaleBusy) return;
   currentCase = box;
   $('preview').src = box.image;
   $('preview').hidden = false;
   $('name').textContent = box.name;
   resetReels();
-  $('case-results').replaceChildren();
+  caseOpenings = [];
+  renderCaseResults();
   $('rewards').replaceChildren(...box.items.map(item => skinCard(item)));
-  $('result').textContent = '';
-  $('result').classList.remove('error');
-  caseCount.value = '1';
+  caseStatus.textContent = '';
+  caseStatus.classList.remove('error');
+  count = 1;
+  caseCount.open = false;
   refreshCaseButton();
   if (!detail.open) detail.showModal();
 }
@@ -128,11 +174,11 @@ function resetReels() {
   detail.classList.remove('case-batch');
 }
 
-async function rollCases(box, openings, bySkin) {
+async function rollCases(box, openings, bySkin, fast) {
   resetReels();
   const vertical = openings.length > 1;
   const reduced = motion.matches;
-  const winningIndex = vertical ? 15 : 24;
+  const winningIndex = fast ? 5 : vertical ? 15 : 24;
   const reels = openings.map(({ item }, index) => {
     const frame = make('div', '', 'case-reel-frame');
     const track = make('div', '', 'case-reel-track');
@@ -153,22 +199,51 @@ async function rollCases(box, openings, bySkin) {
   $('preview').hidden = true;
   if (!reduced) {
     const move = vertical ? 'translateY' : 'translateX';
-    const offsets = reels.map(({ frame, winner }) => vertical
-      ? (frame.clientHeight - winner.offsetHeight) / 2 - winner.offsetTop
-      : (frame.clientWidth - winner.offsetWidth) / 2 - winner.offsetLeft);
-    reelAnimations = reels.map(({ track }, index) => track.animate([
-      { transform: `${move}(0px)` },
-      { transform: `${move}(${offsets[index]}px)` },
-    ], { duration: 2400, easing: 'cubic-bezier(.10,.60,.15,1)', fill: 'forwards' }));
+    const position = card => vertical ? card.offsetTop : card.offsetLeft;
+    const size = card => vertical ? card.offsetHeight : card.offsetWidth;
+    const easing = 'cubic-bezier(.10,.60,.15,1)';
+    const duration = fast ? 420 : 4800;
+    const pause = fast ? 40 : 135;
+    const snap = fast ? 80 : 135;
+    const edgeReel = Math.random() < .35 ? Math.floor(Math.random() * reels.length) : -1;
+    reelAnimations = reels.map(({ frame, track, winner }, index) => {
+      const marker = (vertical ? frame.clientHeight : frame.clientWidth) / 2;
+      const shift = distance => `${move}(${distance}px)`;
+      const centered = shift(marker - position(winner) - size(winner) / 2);
+      const keyframes = [{ transform: shift(0), easing }];
+      if (index === edgeReel) {
+        // Both neighbors exist in the reel. The final card still comes from the server.
+        const before = Math.random() < .5;
+        const left = before ? winner.previousElementSibling : winner;
+        const right = before ? winner : winner.nextElementSibling;
+        const seam = (position(left) + size(left) + position(right)) / 2;
+        const atEdge = shift(marker - seam);
+        keyframes.push(
+          { transform: atEdge, offset: (duration - snap - pause) / duration },
+          { transform: atEdge, offset: (duration - snap) / duration, easing: 'cubic-bezier(.13,.75,.30,1)' },
+        );
+      }
+      keyframes.push({ transform: centered });
+      return track.animate(keyframes, { duration, fill: 'forwards' });
+    });
     await Promise.all(reelAnimations.map(animation => animation.finished));
   }
   for (const { winner } of reels) winner.classList.add('skin-winner');
 }
 
-caseCount.addEventListener('change', refreshCaseButton);
-detail.addEventListener('cancel', event => { if (opening) event.preventDefault(); });
+detail.addEventListener('click', event => {
+  if (caseCount.open && !caseCount.contains(event.target)) caseCount.open = false;
+});
+detail.addEventListener('cancel', event => {
+  if (caseCount.open) {
+    event.preventDefault();
+    caseCount.open = false;
+    countSummary.focus();
+  } else if (opening || caseSaleBusy) event.preventDefault();
+});
+quickCase.onclick = () => quickCase.setAttribute('aria-pressed', String(quickCase.getAttribute('aria-pressed') !== 'true'));
 buy.addEventListener('click', async () => {
-  if (opening || !currentCase) return;
+  if (buy.disabled || !currentCase) return;
   const box = currentCase;
   const userId = SD.user?.id;
   if (!userId) {
@@ -176,13 +251,12 @@ buy.addEventListener('click', async () => {
     SD.openLogin('#catalog', box.code);
     return;
   }
-  const count = Number(caseCount.value);
-  const status = $('result');
-  const close = $('case-close');
-  opening = buy.disabled = caseCount.disabled = close.disabled = true;
-  status.classList.remove('error');
-  status.textContent = 'Открываем кейс…';
-  $('case-results').replaceChildren();
+  const fast = quickCase.getAttribute('aria-pressed') === 'true';
+  opening = true;
+  refreshCaseButton();
+  caseStatus.classList.remove('error');
+  caseStatus.textContent = count === 1 ? 'Открываем кейс…' : `Открываем кейсы · ${count}`;
+  renderCaseResults();
   try {
     const data = await order(`case:${box.code}:${count}`, `/cases/${box.code}/open`, { count });
     if (SD.user?.id !== userId) return;
@@ -192,49 +266,108 @@ buy.addEventListener('click', async () => {
       if (!bySkin.has(skin.code)) bySkin.set(skin.code, []);
       bySkin.get(skin.code).push(skin);
     }
-    if (count > 1) status.textContent = `Открываем кейсы · ${count}`;
-    await rollCases(box, data.openings, bySkin);
+    await rollCases(box, data.openings, bySkin, fast);
     if (SD.user?.id !== userId) return;
-    $('case-results').replaceChildren(...data.openings.map(round => skinCard(round.item)));
-    status.textContent = count === 1 ? `Выпал скин «${data.openings[0].item.name}»` : `Получено ${count} ${count === 5 ? 'скинов' : 'скина'}`;
+    caseOpenings = data.openings.filter(row => row.inventoryItemId);
+    caseStatus.textContent = count === 1 ? `Выпал скин «${data.openings[0].item.name}»` : `Получено ${count} ${count === 5 ? 'скинов' : 'скина'}`;
     await SD.refreshAccount();
   } catch (error) {
-    status.classList.add('error');
-    status.textContent = error.message;
+    caseStatus.classList.add('error');
+    caseStatus.textContent = error.message;
     if (SD.user?.id === userId && typeof error.details?.balance === 'number') SD.setBalance(error.details.balance);
   } finally {
-    opening = buy.disabled = caseCount.disabled = close.disabled = false;
+    opening = false;
+    refreshCaseButton();
+    renderCaseResults();
   }
 });
 
+function renderCaseResults() {
+  caseSellAll.hidden = !caseOpenings.length || opening;
+  caseSellAll.disabled = caseSaleBusy;
+  $('case-results').replaceChildren(...caseOpenings.map(({ item, inventoryItemId: id }) =>
+    skinCard(item, { action: { label: 'Продать', disabled: opening || caseSaleBusy, run: () => sellCaseResults([id]) } })));
+}
+
+function sellOne(id) {
+  return order(`sell:${id}`, `/inventory/${id}/sell`, {});
+}
+
+function sellMany(payload) {
+  return order(`sell-many:${JSON.stringify(payload)}`, '/inventory/sell', payload);
+}
+
+async function sellCaseResults(ids) {
+  const userId = SD.user?.id;
+  if (!userId || !ids.length || caseSaleBusy || opening) return;
+  caseSaleBusy = true;
+  refreshCaseButton();
+  renderCaseResults();
+  caseStatus.classList.remove('error');
+  try {
+    const sale = ids.length === 1 ? await sellOne(ids[0]) : await sellMany({ inventoryItemIds: ids });
+    if (SD.user?.id !== userId) return;
+    caseOpenings = caseOpenings.filter(row => !ids.includes(row.inventoryItemId));
+    renderCaseResults();
+    SD.setBalance(sale.balance);
+    caseStatus.textContent = `Продано за ${coins(sale.price)}.`;
+    await SD.refreshAccount();
+  } catch (error) {
+    if (SD.user?.id !== userId) return;
+    if (error.code === 'item_not_found' && await SD.refreshAccount()) {
+      const owned = new Set(SD.inventory.map(row => row.id));
+      caseOpenings = caseOpenings.filter(row => owned.has(row.inventoryItemId));
+    }
+    caseStatus.classList.add('error');
+    caseStatus.textContent = error.message;
+  } finally {
+    caseSaleBusy = false;
+    refreshCaseButton();
+    renderCaseResults();
+  }
+}
+
+caseSellAll.onclick = () => sellCaseResults(caseOpenings.map(row => row.inventoryItemId));
+
 const confirm = $('skin-confirm');
 const confirmButton = $('skin-confirm-apply');
+const inventorySellAll = $('inventory-sell-all');
 let trade;
-function openSale(skin, id) {
-  if (!SD.user) return;
-  trade = { skin, id };
-  $('skin-confirm-title').textContent = 'Продажа предмета';
-  $('skin-confirm-item').replaceChildren(skinCard(skin));
+function openSale(title, content, price, sale) {
+  trade = sale;
+  $('skin-confirm-title').textContent = title;
+  $('skin-confirm-item').replaceChildren(content);
   $('skin-confirm-status').textContent = '';
-  confirmButton.textContent = `Продать за ${coins(skin.price)}`;
+  confirmButton.textContent = `Продать за ${coins(price)}`;
   confirm.showModal();
 }
+
+inventorySellAll.onclick = () => {
+  if (!SD.user || !SD.inventory.length) return;
+  const price = totalPrice(SD.inventory);
+  const throughId = SD.inventory.reduce((latest, row) => Math.max(latest, row.id), 0);
+  const summary = make('p', `Предметов к продаже — ${format.format(SD.inventory.length)}.`);
+  openSale('Продать все предметы?', summary, price, () => sellMany({ throughId }));
+};
 
 confirm.addEventListener('cancel', event => { if (confirmButton.disabled) event.preventDefault(); });
 confirmButton.onclick = async () => {
   if (!SD.user || !trade || confirmButton.disabled) return;
-  const { skin, id } = trade;
   const userId = SD.user.id;
   const close = confirm.querySelector('.close');
   confirmButton.disabled = close.disabled = true;
   try {
-    const data = await order(`sell:${id}`, `/inventory/${id}/sell`, {});
+    const data = await trade();
     if (SD.user?.id !== userId) { confirm.close(); return; }
     SD.setBalance(data.balance);
     await SD.refreshAccount();
     confirm.close();
-    $('inventory-status').textContent = `Предмет «${skin.name}» продан за ${coins(data.price)}.`;
-  } catch (error) { $('skin-confirm-status').textContent = error.message; }
+    $('inventory-status').textContent = data.item ? `Предмет «${data.item.name}» продан за ${coins(data.price)}.` :
+      `Продано за ${coins(data.price)}. Предметов — ${format.format(data.soldIds.length)}.`;
+  } catch (error) {
+    if (error.code === 'item_not_found') await SD.refreshAccount();
+    $('skin-confirm-status').textContent = error.message;
+  }
   finally { confirmButton.disabled = close.disabled = false; }
 };
 
@@ -246,11 +379,15 @@ const upgradeStatus = $('upgrade-status');
 const needle = $('upgrade-needle');
 const coinSlider = $('upgrade-coins');
 const gear = $('upgrade-gear');
+const quickUpgrade = $('upgrade-fast');
 const settingsDialog = $('upgrade-settings');
-const speedInput = $('upgrade-speed');
+const speedButtons = [...document.querySelectorAll('.upgrade-speeds button')];
 const presetButtons = [...document.querySelectorAll('.upgrade-presets button')];
-const defaultSettings = { speed: 'normal', presets: presetButtons.map(button => Number(button.dataset.chance)) };
-const spinDurations = { fast: 1200, normal: 2600, slow: 4200 };
+const defaultSettings = { speed: 'normal', fast: false, presets: presetButtons.map(button => Number(button.dataset.chance)) };
+const spinModes = {
+  normal: { duration: 4200, turns: 5, easing: 'cubic-bezier(.13,.62,.18,1)' },
+  thrill: { duration: 12500, turns: 12, easing: 'cubic-bezier(.12,.67,.40,.96)', coast: 175 },
+};
 const presetInputs = defaultSettings.presets.map((_, index) => {
   const label = make('label', `Кнопка ${index + 1}`);
   const input = make('input');
@@ -269,30 +406,42 @@ let catalogError = '';
 let settings = defaultSettings;
 let presetIndex = 3;
 let previewPreset = false;
+let repeatChanceBps;
 let coinAmount = 0;
 let targetCode;
 let upgradeBusy = false;
 let angle = 0;
+let needleAnimation;
 let lastSpin;
 let wheelTarget;
 let wheelDisplayed = 0;
 let wheelFrame;
 
 const settingsKey = () => `scrumdrop:upgrade-settings:${SD.user?.id ?? 'guest'}`;
-const preferredChanceBps = () => settings.presets[presetIndex] * 100;
+const needlePositionKey = userId => `scrumdrop:upgrade-needle:${userId}`;
+const preferredChanceBps = () => repeatChanceBps ?? settings.presets[presetIndex] * 100;
 
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(settingsKey()));
-    if (saved && Object.hasOwn(spinDurations, saved.speed) && Array.isArray(saved.presets) &&
+    if (saved && Array.isArray(saved.presets) &&
         saved.presets.length === presetButtons.length &&
-        saved.presets.every(value => Number.isInteger(value) && value >= 1 && value <= 85)) return saved;
+        saved.presets.every(value => Number.isInteger(value) && value >= 1 && value <= 85)) {
+      return {
+        presets: saved.presets,
+        speed: Object.hasOwn(spinModes, saved.speed) ? saved.speed : 'normal',
+        fast: saved.fast === true,
+      };
+    }
   } catch { /* The upgrader can run with defaults if storage is unavailable. */ }
   return defaultSettings;
 }
 
+function saveSettings() {
+  try { localStorage.setItem(settingsKey(), JSON.stringify(settings)); } catch {}
+}
+
 function fillSettingsForm(values) {
-  speedInput.value = values.speed;
   presetInputs.forEach((input, index) => { input.value = values.presets[index]; });
 }
 
@@ -303,14 +452,28 @@ gear.onclick = () => {
 $('upgrade-settings-reset').onclick = () => fillSettingsForm(defaultSettings);
 $('upgrade-settings-form').onsubmit = event => {
   event.preventDefault();
-  settings = { speed: speedInput.value, presets: presetInputs.map(input => input.valueAsNumber) };
-  try { localStorage.setItem(settingsKey(), JSON.stringify(settings)); } catch {}
+  settings = { ...settings, presets: presetInputs.map(input => input.valueAsNumber) };
+  saveSettings();
   settingsDialog.close();
   previewPreset = true;
   renderUpgrade();
 };
 
 settings = loadSettings();
+
+quickUpgrade.onclick = () => {
+  settings = { ...settings, fast: !settings.fast };
+  saveSettings();
+  renderUpgrade();
+};
+
+for (const button of speedButtons) {
+  button.onclick = () => {
+    settings = { ...settings, speed: button.dataset.speed };
+    saveSettings();
+    renderUpgrade();
+  };
+}
 
 function drawWheel(chanceBps) {
   const canvas = $('upgrade-wheel');
@@ -372,35 +535,53 @@ function setWheelChance(chanceBps) {
 const selectedRows = () => SD.inventory.filter(row => selectedIds.has(row.id));
 const totalPrice = rows => rows.reduce((sum, row) => sum + row.price, 0);
 const chanceFor = (stake, target) => Math.floor(stake * 9500 / target.price);
-const validChance = bps => bps >= 100 && bps <= 8500;
+const canTarget = (stake, target, bps = chanceFor(stake, target)) =>
+  target.price > stake && bps >= 100 && bps <= 8500;
 
 function removeUnavailableSources() {
   const owned = new Set(SD.inventory.map(row => row.id));
   for (const id of selectedIds) if (!owned.has(id)) selectedIds.delete(id);
 }
 
-function availableTargets(stake) {
-  if (!stake || !upgradeSkins) return [];
+function eligibleTargets(stake) {
+  return (upgradeSkins ?? [])
+    .map(skin => ({ skin, bps: chanceFor(stake, skin) }))
+    .filter(({ skin, bps }) => canTarget(stake, skin, bps));
+}
+
+function compareTargetChance(a, b) {
+  const preferred = preferredChanceBps();
+  return Math.abs(a.bps - preferred) - Math.abs(b.bps - preferred) || a.skin.price - b.skin.price;
+}
+
+function availableTargets(eligible) {
   const [search, min, max, sort] = filters.map(input => input.value);
   const terms = search.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е');
   const lower = min === '' ? 0 : Number(min);
   const upper = max === '' ? Infinity : Number(max);
   const preferred = preferredChanceBps();
   const tolerance = Math.min(800, Math.round(preferred / 4));
-  return upgradeSkins
-    .filter(skin => skin.price > stake && skin.price >= lower && skin.price <= upper &&
+  return eligible
+    .filter(({ skin, bps }) => skin.price >= lower && skin.price <= upper &&
+      (skin.variantCode === targetCode || Math.abs(bps - preferred) <= tolerance) &&
       (!terms || [skinName(skin), skin.wear, skin.starTrack ? 'startrack' : ''].join(' ')
         .toLocaleLowerCase('ru').replaceAll('ё', 'е').includes(terms)))
-    .map(skin => ({ skin, bps: chanceFor(stake, skin) }))
-    .filter(({ bps }) => validChance(bps) && Math.abs(bps - preferred) <= tolerance)
-    .sort((a, b) => sort === 'low' ? a.skin.price - b.skin.price : sort === 'high' ? b.skin.price - a.skin.price :
-      Math.abs(a.bps - preferred) - Math.abs(b.bps - preferred) || a.skin.price - b.skin.price);
+    .sort((a, b) => sort === 'low' ? a.skin.price - b.skin.price : sort === 'high' ? b.skin.price - a.skin.price : compareTargetChance(a, b));
 }
 
-function clearSpin() {
+function setNeedleAngle(value) {
+  angle = value;
+  needle.style.transform = `rotate(${angle}deg)`;
+}
+
+function restoreNeedlePosition(userId) {
+  let savedAngle = 0;
+  try { if (userId) savedAngle = Number(sessionStorage.getItem(needlePositionKey(userId))); } catch {}
+  setNeedleAngle(savedAngle >= 0 && savedAngle < 360 ? savedAngle : 0);
+}
+
+function clearUpgradeResult() {
   lastSpin = null;
-  angle = 0;
-  needle.style.transform = '';
   upgradeStatus.dataset.outcome = '';
   upgradeStatus.textContent = '';
 }
@@ -429,14 +610,23 @@ function renderUpgrade() {
   coinAmount = Math.min(coinAmount, balance);
   const rows = selectedRows();
   const stake = totalPrice(rows) + coinAmount;
-  const candidates = rows.length ? availableTargets(stake) : [];
-  const selected = rows.length && upgradeSkins?.find(skin => skin.variantCode === targetCode);
-  const targetBps = selected ? chanceFor(stake, selected) : 0;
-  const target = selected && selected.price > stake && validChance(targetBps) ? selected : null;
-  if (!target && !upgradeBusy) targetCode = null;
-  const shownChance = target ? targetBps : lastSpin?.chanceBps ?? (rows.length || previewPreset ? preferredChanceBps() : 0);
+  const eligible = rows.length ? eligibleTargets(stake) : [];
+  if (!targetCode && !upgradeBusy && eligible.length) {
+    const best = eligible.reduce((closest, candidate) => compareTargetChance(candidate, closest) < 0 ? candidate : closest);
+    targetCode = best.skin.variantCode;
+  }
+  const target = upgradeSkins?.find(skin => skin.variantCode === targetCode);
+  const targetBps = target && rows.length ? chanceFor(stake, target) : 0;
+  const targetValid = target && rows.length && canTarget(stake, target, targetBps);
+  const candidates = availableTargets(eligible);
+  const shownChance = target ? (stake < target.price ? targetBps : 0) :
+    lastSpin?.chanceBps ?? (rows.length || previewPreset ? preferredChanceBps() : 0);
   $('upgrade-percent').value = shownChance ? asChance(shownChance) : '—';
-  $('upgrade-wheel-caption').textContent = target || lastSpin ? 'Шанс выигрыша' : 'Примерный шанс';
+  const caption = $('upgrade-wheel-caption');
+  caption.textContent = target || lastSpin ? 'Шанс выигрыша' : 'Примерный шанс';
+  if (target && !rows.length) caption.textContent = 'Добавьте предмет в ставку';
+  else if (target && stake >= target.price) caption.textContent = 'Цель должна быть дороже ставки';
+  else if (target && !targetValid) caption.textContent = 'Допустимый шанс от 1% до 85%';
   setWheelChance(shownChance);
   $('upgrade-source-count').textContent = `${rows.length} / 6`;
   $('upgrade-source-value').value = stake ? `Итого: ${coins(stake)}` : '';
@@ -450,16 +640,25 @@ function renderUpgrade() {
     const skin = inventoryCard(row);
     return pickCard(skin, true, upgradeBusy, `Убрать ${skinName(skin)} из ставки`, () => toggleSource(row.id));
   }) : [make('p', 'Выберите до шести предметов из списка ниже.', 'upgrade-placeholder')]));
-  const displayedTarget = target ?? lastSpin?.target;
+  const displayedTarget = target ?? (lastSpin?.won === false ? lastSpin.target : null);
   $('upgrade-target').replaceChildren(displayedTarget ? skinCard(displayedTarget) :
-    make('p', 'Цель появится здесь после выбора из каталога.', 'upgrade-placeholder'));
-  upgradeSubmit.disabled = !user || upgradeBusy || !target;
+    make('p', !rows.length ? 'Добавьте предмет в ставку.' : catalogError ||
+      (!upgradeSkins ? 'Загружаем каталог целей…' : 'Для этой ставки нет подходящей цели.'), 'upgrade-placeholder'));
+  upgradeSubmit.disabled = !user || upgradeBusy || !targetValid;
   gear.disabled = upgradeBusy;
+  quickUpgrade.disabled = upgradeBusy;
+  quickUpgrade.setAttribute('aria-pressed', String(settings.fast));
+  for (const button of speedButtons) {
+    button.disabled = upgradeBusy;
+    button.setAttribute('aria-pressed', String(settings.speed === button.dataset.speed));
+  }
+  const activePreset = repeatChanceBps == null ? presetIndex :
+    settings.presets.findIndex(value => value * 100 === repeatChanceBps);
   for (const [index, button] of presetButtons.entries()) {
     button.dataset.chance = settings.presets[index];
     button.textContent = `${settings.presets[index]}%`;
     button.disabled = upgradeBusy;
-    button.setAttribute('aria-pressed', String(index === presetIndex));
+    button.setAttribute('aria-pressed', String(index === activePreset));
   }
   for (const input of filters) input.disabled = upgradeBusy;
 
@@ -486,7 +685,7 @@ function renderUpgrade() {
   $('upgrade-catalog-grid').replaceChildren(...candidates.map(({ skin, bps }) => {
     const card = pickCard(skin, skin.variantCode === targetCode, upgradeBusy,
       `Выбрать ${skinName(skin)}, ${coins(skin.price)}, шанс ${asChance(bps)}`, () => {
-        clearSpin();
+        clearUpgradeResult();
         targetCode = skin.variantCode;
         renderUpgrade();
       });
@@ -500,7 +699,7 @@ function toggleSource(id) {
   if (upgradeBusy) return;
   if (selectedIds.has(id)) selectedIds.delete(id);
   else if (selectedIds.size < 6) selectedIds.add(id);
-  clearSpin();
+  clearUpgradeResult();
   renderUpgrade();
 }
 
@@ -529,32 +728,60 @@ for (const [index, button] of presetButtons.entries()) {
     presetIndex = index;
     previewPreset = true;
     targetCode = null;
-    clearSpin();
-    renderUpgrade();
+    repeatChanceBps = undefined;
+    clearUpgradeResult();
+    void showUpgrade();
   };
 }
 coinSlider.addEventListener('input', () => {
   coinAmount = coinSlider.valueAsNumber;
-  clearSpin();
+  clearUpgradeResult();
   renderUpgrade();
 });
 for (const input of filters) input.addEventListener('input', renderUpgrade);
 
-async function animateNeedle(roll, chanceBps) {
+async function animateNeedle(roll, chanceBps, userId) {
   const resultAngle = (540 + (roll + .5 - chanceBps / 2) * 360 / 10_000) % 360;
-  const end = angle + (360 + resultAngle - angle % 360) % 360 + 5 * 360;
+  const { duration, turns, easing, coast } = spinModes[settings.speed];
+  const end = angle + (360 + resultAngle - angle % 360) % 360 + turns * 360;
   if (!motion.matches) {
-    const anim = needle.animate([{ transform: `rotate(${angle}deg)` }, { transform: `rotate(${end}deg)` }],
-      { duration: spinDurations[settings.speed], easing: 'cubic-bezier(.13,.62,.18,1)', fill: 'forwards' });
-    try { await anim.finished; } finally { anim.cancel(); }
+    const keyframes = [{ transform: `rotate(${angle}deg)`, easing }];
+    if (coast) {
+      keyframes.push({ offset: .48, transform: `rotate(${end - coast}deg)`, easing: 'cubic-bezier(.25,.43,.65,1)' });
+    }
+    keyframes.push({ transform: `rotate(${end}deg)` });
+    const animation = needle.animate(keyframes, { duration: settings.fast ? duration / 15 : duration, fill: 'forwards' });
+    needleAnimation = animation;
+    try { await animation.finished; } finally {
+      animation.cancel();
+      needleAnimation = null;
+    }
   }
-  angle = resultAngle;
-  needle.style.transform = `rotate(${angle}deg)`;
+  if (SD.user?.id !== userId) return;
+  setNeedleAngle(resultAngle);
+  try { sessionStorage.setItem(needlePositionKey(userId), String(resultAngle)); } catch {}
+}
+
+function prepareNextUpgrade(result) {
+  if (result.won) {
+    const reward = SD.inventory.find(row => row.id === result.inventoryItemId);
+    if (!reward) return;
+    selectedIds.add(reward.id);
+    repeatChanceBps = result.chanceBps;
+  } else {
+    targetCode = result.target.variantCode;
+    const next = SD.inventory.find(row => canTarget(row.price, result.target));
+    if (!next) {
+      upgradeStatus.textContent += ' Для этой цели нет подходящих предметов в инвентаре.';
+      return;
+    }
+    selectedIds.add(next.id);
+  }
 }
 
 upgradeForm.onsubmit = async event => {
   event.preventDefault();
-  if (upgradeBusy || !targetCode || !selectedIds.size || !SD.user) return;
+  if (upgradeSubmit.disabled || !targetCode || !SD.user) return;
   const userId = SD.user.id;
   const sourceIds = [...selectedIds].sort((a, b) => a - b);
   const variantCode = targetCode;
@@ -567,7 +794,7 @@ upgradeForm.onsubmit = async event => {
     const result = await order(`upgrade:${sourceIds.join(',')}:${variantCode}:${added}`, '/upgrader',
       { sourceIds, variantCode, coinAmount: added });
     if (SD.user?.id !== userId) return;
-    await animateNeedle(result.roll, result.chanceBps);
+    await animateNeedle(result.roll, result.chanceBps, userId);
     if (SD.user?.id !== userId) return;
     lastSpin = result;
     selectedIds.clear();
@@ -577,7 +804,7 @@ upgradeForm.onsubmit = async event => {
     upgradeStatus.textContent = result.won ? `Получен предмет «${result.target.name}».` :
       'Стрелка вне цветного сектора. Ставка израсходована.';
     upgradeStatus.dataset.outcome = result.won ? 'win' : 'loss';
-    await SD.refreshAccount();
+    if (await SD.refreshAccount() && SD.user?.id === userId) prepareNextUpgrade(result);
   } catch (error) {
     if (SD.user?.id === userId) {
       if (error.code === 'item_not_found') await SD.refreshAccount();
@@ -594,9 +821,12 @@ upgradeForm.onsubmit = async event => {
 
 function refreshInventory() {
   if (!($('inventory-panel').hidden || $('account').hidden)) {
+    inventorySellAll.hidden = !SD.inventory.length;
     const cards = SD.inventory.map(row => {
       const skin = inventoryCard(row);
-      return skinCard(skin, { action: { label: 'Продать', run: () => openSale(skin, row.id) } });
+      return skinCard(skin, { action: {
+        label: 'Продать', run: () => openSale('Продажа предмета', skinCard(skin), skin.price, () => sellOne(row.id)),
+      } });
     });
     $('bag').replaceChildren(...(cards.length ? cards : [make('p', 'Здесь появятся находки из кейсов и предметы, полученные при апгрейде.', 'skin-muted')]));
   }
@@ -617,13 +847,19 @@ events.on('user:changed', (user) => {
     settings = loadSettings();
     presetIndex = 3;
     previewPreset = false;
+    repeatChanceBps = undefined;
+    caseOpenings = [];
+    renderCaseResults();
     if (settingsDialog.open) settingsDialog.close();
     upgradeSkins = undefined;
     catalogRequest = null;
     catalogError = '';
-    clearSpin();
+    needleAnimation?.cancel();
+    restoreNeedlePosition(activeUser);
+    clearUpgradeResult();
     $('inventory-status').textContent = '';
   }
+  if (detail.open) refreshCaseButton();
   if (!$('upgrade').hidden && !upgradeBusy && Number(coinSlider.max) !== (user?.balance ?? 0)) renderUpgrade();
 });
 registerSection('skins', {

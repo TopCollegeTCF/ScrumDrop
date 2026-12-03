@@ -35,6 +35,7 @@ export async function loadSession() {
   }
 }
 
+/** Перечитать аккаунт, инвентарь и историю; true — данные обновлены для того же игрока. */
 export async function refreshAccount() {
   if (!state.user) return;
   const userId = state.user.id;
@@ -46,9 +47,11 @@ export async function refreshAccount() {
     state.history = history.openings;
   } catch (error) {
     if (error.status !== 401) showNotice(error.message);
+    return false;
   }
   notifyAccountChanged();
   section('skins')?.refreshInventory();
+  return true;
 }
 
 export function signedOut(message) {

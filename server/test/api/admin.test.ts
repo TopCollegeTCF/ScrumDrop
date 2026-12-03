@@ -491,8 +491,8 @@ describe('бан и инвентарь игрока', () => {
     assert.equal(res.status, 200, JSON.stringify(res.data));
     assert.equal(res.data.user.ban.active, true);
     assert.equal(res.data.user.ban.reason, 'мультиаккаунт');
-    const days = (Date.parse(res.data.user.ban.until) - Date.now()) / 86_400_000;
-    assert.ok(days > 6.9 && days <= 7, String(days));
+    const { at, until } = res.data.user.ban;
+    assert.equal(Date.parse(until) - Date.parse(at), 7 * 86_400_000);
 
     assert.equal((await player.get('/me')).status, 401, 'открытая сессия закрыта');
     const login = await new Player().post('/auth/login', { login: username, password: 'correct-horse' });
