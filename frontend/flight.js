@@ -41,6 +41,10 @@ function extendRoute(){
       const y=base+lane*10;
       if(y<6 || (lane!==2 && Math.random()<.13) || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
       const fork=Math.random()<.30;
+      if(!fork && Math.random()<.25){
+        rings.push({x,y,extra:100+Math.floor(Math.random()*201)});
+        continue;
+      }
       const values=fork?[2,2,3]:[2,2,3,5];
       rings.push({x,y,fork,value:values[Math.floor(Math.random()*values.length)]});
     }
@@ -97,6 +101,10 @@ function advance(dt){
         p.vx*=1-slowdown/100;
         p.vy=clamp(p.vy*.28-19-4*ring.value,-39,-20);
         status.textContent='Вилы ÷'+ring.value+' · скорость −'+slowdown+'%';
+      }else if(ring.extra){
+        bonus+=ring.extra;
+        p.vy=clamp(p.vy*.28+22,18,38);
+        status.textContent='Золотой бонус · +'+ring.extra;
       }else{
         bonus+=Math.floor((ring.x-segment)*(ring.value-1));
         p.vy=clamp(p.vy*.28+16+3*ring.value,18,38);
@@ -194,6 +202,14 @@ function draw(){
     if(r.collected || x>width+24 || x< -24 || y< -24 || y>height+24)continue;
     ctx.save();ctx.translate(x,y);
     const radius=clamp(scale*1.75,10,15);
+    if(r.extra){
+      const w=Math.max(40,radius*3.1);
+      ctx.fillStyle='#ffcf58';ctx.strokeStyle='#fff0aa';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.roundRect(-w/2,-radius,w,2*radius,radius);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#43220a';ctx.font='bold '+Math.max(12,radius)+'px system-ui';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+r.extra,0,0,w-5);
+      ctx.restore();continue;
+    }
     const color=r.fork?'#ff798d':r.value===5?'#ffcf85':r.value===3?'#d9b3ff':'#bcfb80';
     ctx.lineWidth=1.7;ctx.strokeStyle=color;ctx.fillStyle=r.fork?'#481931':'#201a31';
     ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
