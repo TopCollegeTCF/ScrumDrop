@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=game-picker"><link rel="stylesheet" href="mine.css?v=deep-view"><link rel="stylesheet" href="flight.css?v=game-help"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=game-picker"><link rel="stylesheet" href="mine.css?v=depth-chest"><link rel="stylesheet" href="flight.css?v=game-help"></head>
 <body>
 <header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
 <a href="#catalog"><span aria-hidden="true">▣</span> Кейсы</a>
@@ -20,7 +20,15 @@
 <div class="mine-header"><h2>Шахта «Разлом»</h2><div class="mine-actions"><fieldset id="mine-count"><legend>Кирок в броске</legend><label><input type="radio" name="tool-count" value="1" checked><span>1</span></label><label><input type="radio" name="tool-count" value="2"><span>2</span></label><label><input type="radio" name="tool-count" value="3"><span>3</span></label><label><input type="radio" name="tool-count" value="4"><span>4</span></label><label><input type="radio" name="tool-count" value="5"><span>5</span></label></fieldset><button class="top-up" type="button" id="mine-demo-credit">Тестовые +15 500 монет</button><label class="auto-throw"><input type="checkbox" id="mine-auto"> Автобросок</label><button class="cta cta-green" type="button" id="mine-start">Бросить кирку · 500 монет</button></div></div>
 <details class="game-help"><summary>Как играть</summary><p>Нажми на столбец шахты или передвинь руку и нажми «Бросить кирку». Первая кирка стоит 500 монет, каждая следующая вдвое дороже. Все выбранные кирки падают одновременно и добывают очки вместе. В конце раунда каждое итоговое очко приносит одну монету. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки. Динамит расчищает круг диаметром 4 блока и отбрасывает ближайшие кирки. Только кирка, задевшая динамит, теряет 10 HP. С 100 м верстаки не встречаются. Верстак повышает редкость кирки на одну ступень и полностью восстанавливает прочность. С глубины 9 м встречается обсидиан — 14 прочности и 180 очков. С 90 м шанс найти обсидиан удваивается. Чем глубже, тем чаще встречается твёрдая порода. Каждая выбранная кирка добавляет 25 м глубины. На дне восемь сундуков: в центре ×2–×3, у краёв ×8–×10. Первый, которого коснётся кирка, умножит все очки броска (×2–×8 или ×10) и завершит раунд.</p></details>
 <div class="shaft-frame"><div class="shaft-meter"><b id="mine-tool">Кирка</b><span id="mine-hp">— HP</span><span id="pick-health" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-label="Прочность кирки"></span></div>
-<div class="shaft-stats"><span>Глубина <b id="mine-depth">0 / 25 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
+<div class="shaft-stats"><span><svg class="depth-chest" viewBox="0 0 18 16" aria-hidden="true" shape-rendering="crispEdges">
+<path fill="#241421" d="M1 1h16v1h1v13H0V2h1z"/>
+<path fill="#a64e1b" d="M1 3h16v4H1zm0 5h16v6H1z"/>
+<path fill="#ffbf4b" d="M2 2h14v1H2zM1 3h16v1H1zm0 5h16v1H1z"/>
+<path fill="#e2872d" d="M1 4h16v2H1zm0 5h16v2H1z"/>
+<path fill="#74301a" d="M1 13h16v1H1zm0-2h16v1H1z"/>
+<path fill="#493342" d="M2 3h2v4H2zm12 0h2v4h-2zM2 8h2v6H2zm12 0h2v6h-2zM6 6h6v5H6z"/>
+<path fill="#ffe58e" d="M7 6h4v4H7z"/><path fill="#fffadd" d="M7 6h4v1H7z"/><path fill="#643317" d="M8 8h2v2H8z"/>
+</svg>Глубина <b id="mine-depth">0 / 25 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
 <p id="mine-status" role="status"></p>
 <canvas id="shaft" width="480" height="460" aria-label="Шахта шириной восемь блоков"></canvas>
 <div class="shaft-console"><label class="aim"><input id="mine-aim" aria-label="Место броска" type="range" min="0.5" max="7.5" step="0.01" value="3.5"><span class="aim-hand" aria-hidden="true">🖐️</span></label>
