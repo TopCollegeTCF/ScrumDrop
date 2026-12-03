@@ -46,6 +46,13 @@ function toInventoryItem(row: InventoryRow) {
 const idSchema = z.coerce.number({ error: 'Некорректный id' }).int('Некорректный id').positive('Некорректный id');
 const variantCode = z.string().regex(/^[a-z0-9_]{1,64}$/);
 const sellOrder = z.object({ requestId: requestIdSchema });
+const bulkSellOrder = z.union([
+  sellOrder.extend({
+    inventoryItemIds: z.array(z.number().int().positive()).min(1).max(5)
+      .refine(ids => new Set(ids).size === ids.length, 'Предметы не должны повторяться'),
+  }),
+  sellOrder.extend({ throughId: z.number().int().positive() }),
+]);
 const upgradeOrder = sellOrder.extend({
   variantCode,
   coinAmount: z.number().int().nonnegative().default(0),
@@ -144,6 +151,17 @@ async function ownedItems(db: Queryable, userId: number, ids: number[]) {
   return rows;
 }
 
+async function sellItems(db: Queryable, userId: number, balance: number, rows: InventoryRow[]) {
+  const soldIds = rows.map(row => row.id);
+  const price = rows.reduce((sum, row) => sum + (row.skin_price ?? 5), 0);
+  const updatedBalance = balance + price;
+  await db.query('DELETE FROM inventory_items WHERE user_id = $1 AND id = ANY($2::bigint[])', [userId, soldIds]);
+  await db.query('UPDATE users SET balance = $2 WHERE id = $1', [userId, updatedBalance]);
+  await db.query(`INSERT INTO transactions (user_id, type, amount, balance_after) VALUES ($1, 'skin_sell', $2, $3)`,
+    [userId, price, updatedBalance]);
+  return { price, soldIds, balance: updatedBalance };
+}
+
 async function grantSkin(db: Queryable, userId: number, item: Awaited<ReturnType<typeof getVariant>>) {
   const { rows: [row] } = await db.query<{ id: number }>(
     'INSERT INTO inventory_items (user_id, item_id, skin_variant_code) VALUES ($1, $2, $3) RETURNING id',
@@ -162,14 +180,27 @@ inventoryRouter.post('/inventory/:id/sell', async (req, res) => {
   const id = parse(idSchema, req.params.id);
   const { requestId } = parse(sellOrder, req.body);
   const result = await skinOperation(userId, requestId, 'sell', { id }, async (db, balance) => {
-    const [row] = await ownedItems(db, userId, [id]);
-    const price = row!.skin_price ?? 5;
-    await db.query('DELETE FROM inventory_items WHERE id = $1', [id]);
-    const updatedBalance = balance + price;
-    await db.query('UPDATE users SET balance = $2 WHERE id = $1', [userId, updatedBalance]);
-    await db.query(`INSERT INTO transactions (user_id, type, amount, balance_after) VALUES ($1, 'skin_sell', $2, $3)`,
-      [userId, price, updatedBalance]);
-    return { data: { price, item: skinView(row!) }, balance: updatedBalance };
+    const rows = await ownedItems(db, userId, [id]);
+    const sale = await sellItems(db, userId, balance, rows);
+    return { data: { price: sale.price, item: skinView(rows[0]!) }, balance: sale.balance };
+  });
+  res.json(result);
+});
+
+inventoryRouter.post('/inventory/sell', async (req, res) => {
+  const { userId } = auth(res);
+  const { requestId, ...payload } = parse(bulkSellOrder, req.body);
+  if ('inventoryItemIds' in payload) payload.inventoryItemIds.sort((a, b) => a - b);
+  const result = await skinOperation(userId, requestId, 'sell', payload, async (db, balance) => {
+    const rows = 'inventoryItemIds' in payload
+      ? await ownedItems(db, userId, payload.inventoryItemIds)
+      : (await db.query<InventoryRow>(
+        `${INVENTORY_SELECT} WHERE ii.user_id = $1 AND ii.id <= $2 ORDER BY ii.id FOR UPDATE OF ii`,
+        [userId, payload.throughId],
+      )).rows;
+    if (!rows.length) throw new HttpError(404, 'item_not_found', 'В инвентаре нет предметов для продажи');
+    const sale = await sellItems(db, userId, balance, rows);
+    return { data: { price: sale.price, soldIds: sale.soldIds }, balance: sale.balance };
   });
   res.json(result);
 });

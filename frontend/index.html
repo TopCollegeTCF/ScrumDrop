@@ -1,8 +1,11 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=game-picker"><link rel="stylesheet" href="casino.css?v=7"><link rel="stylesheet" href="poker.css?v=poker-9"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=1"><link rel="stylesheet" href="skins.css?v=3"><link rel="stylesheet" href="mine.css?v=deep-view"><link rel="stylesheet" href="flight.css?v=game-help"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=game-picker"><link rel="stylesheet" href="casino.css?v=7"><link rel="stylesheet" href="poker.css?v=poker-9"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=1"><link rel="stylesheet" href="skins.css?v=6"><link rel="stylesheet" href="mine.css?v=deep-view"><link rel="stylesheet" href="flight.css?v=game-help"></head>
 <body>
 <svg class="site-icons" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="icon-lightning" viewBox="0 0 24 24">
+      <path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/>
+    </symbol>
     <symbol id="icon-catalog" viewBox="0 0 20 20">
       <rect x="2.5" y="6.25" width="15" height="10" rx="2"/>
       <path d="M7 6.25V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.25M2.5 10.75h15m-9-.35v2h3v-2"/>
@@ -102,7 +105,12 @@
 <p id="reaction-record"></p></article></section>
 <section class="wrap activity" id="upgrade" hidden>
   <div class="game-heading upgrade-heading">
-    <button class="upgrade-gear" type="button" id="upgrade-gear" aria-label="Настройки Апгрейдера" title="Настройки Апгрейдера" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
+    <div class="upgrade-heading-controls">
+      <button class="upgrade-gear" type="button" id="upgrade-gear" aria-label="Настройки Апгрейдера" title="Настройки Апгрейдера" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>
+      <button class="quick-spin" type="button" id="upgrade-fast" aria-label="Быстрая прокрутка" aria-pressed="false" title="Быстрая прокрутка ×15">
+        <svg aria-hidden="true"><use href="#icon-lightning"/></svg>
+      </button>
+    </div>
     <h1 tabindex="-1"><span class="matrix">Апгрейдер</span></h1>
     <button class="guide-trigger" type="button" data-guide="upgrade">Правила игры</button>
   </div>
@@ -124,6 +132,10 @@
           <div class="upgrade-wheel-label"><output id="upgrade-percent">—</output><span id="upgrade-wheel-caption">Шанс</span></div>
         </div>
         <button type="submit" class="cta" id="upgrade-submit" disabled>Улучшить</button>
+        <div class="upgrade-speeds" role="group" aria-label="Скорость стрелки">
+          <button type="button" data-speed="normal" aria-pressed="true">Обычная</button>
+          <button type="button" data-speed="thrill" aria-pressed="false">Азартная</button>
+        </div>
         <p id="upgrade-status" class="skin-status" role="status"></p>
       </form>
       <section class="upgrade-summary upgrade-goal" aria-labelledby="upgrade-target-title">
@@ -294,7 +306,10 @@
 <div class="profile-main">
 <section class="account-card" id="overview"><h1 id="account-title" tabindex="-1">Личный <span class="matrix">кабинет</span></h1>
 <dl class="metrics"><div><dt>Баланс</dt><dd><span id="coins"></span> <small id="coins-unit">монет</small></dd><button id="top-up" class="top-up" type="button">Пополнить</button></div><div><dt>Открыто кейсов</dt><dd id="opened"></dd></div><div><dt>Видов предметов</dt><dd id="unique"></dd></div></dl></section>
-<section class="account-card" id="inventory-panel"><h2>Инвентарь</h2><p id="inventory-status" class="skin-status" role="status"></p><div id="bag" class="skin-grid"></div></section>
+<section class="account-card" id="inventory-panel">
+  <div class="inventory-heading"><h2>Инвентарь</h2><button type="button" class="skin-card-action" id="inventory-sell-all" hidden>Продать все предметы</button></div>
+  <p id="inventory-status" class="skin-status" role="status"></p><div id="bag" class="skin-grid"></div>
+</section>
 <section class="account-card" id="history-panel"><h2>История открытий</h2><div id="log"></div></section>
 <section class="account-card game-history" id="game-history-panel" hidden>
   <h2>История игр</h2>
@@ -443,9 +458,20 @@
   </div>
   <h2 id="name"></h2>
   <div class="case-actions">
-    <label>Открытий<select id="case-count"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-    <button type="button" class="cta" id="buy">Открыть</button>
+    <div class="case-count-field">
+      <span id="case-count-label">Открытий</span>
+      <details id="case-count">
+        <summary aria-labelledby="case-count-label case-count-value"><span id="case-count-value">1</span></summary>
+        <div id="case-count-options" class="case-count-options" role="group" aria-label="Количество открытий"></div>
+      </details>
+    </div>
+    <button type="button" class="cta" id="buy" aria-describedby="case-affordability">Открыть</button>
+    <button type="button" class="quick-spin" id="case-fast" aria-label="Быстрое открытие" aria-pressed="false" title="Быстрое открытие">
+      <svg aria-hidden="true"><use href="#icon-lightning"/></svg>
+    </button>
   </div>
+  <p id="case-affordability" class="case-affordability" hidden></p>
+  <button type="button" class="skin-card-action" id="case-sell-all" hidden>Продать всё</button>
   <p id="result" role="status"></p>
   <div id="case-results" class="skin-grid"></div>
   <h3>Содержимое кейса</h3>
@@ -455,8 +481,6 @@
   <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
   <h2 id="upgrade-settings-title">Настройки Апгрейдера</h2>
   <form id="upgrade-settings-form">
-    <label for="upgrade-speed">Скорость стрелки</label>
-    <select id="upgrade-speed"><option value="fast">Быстро</option><option value="normal">Средне</option><option value="slow">Медленно</option></select>
     <fieldset>
       <legend>Шесть кнопок шанса</legend>
       <p>Укажи значения от 1% до 85%.</p>
@@ -493,8 +517,8 @@
 </form>
 <p id="top-up-status" role="status"></p>
 </dialog>
-<script src="cases.js?v=game-picker"></script>
-<script src="skins.js?v=3"></script>
+<script src="cases.js?v=game-picker-bulk-sell"></script>
+<script src="skins.js?v=8"></script>
 <script src="guides.js?v=3"></script>
 <script src="stake.js?v=1"></script>
 <script src="poker.js?v=poker-10"></script>

@@ -114,9 +114,11 @@ async function refreshAccount() {
     state.history = history.openings;
   } catch (error) {
     if (error.status !== 401) showNotice(error.message);
+    return false;
   }
   render();
   window.ScrumDropSkins?.refreshInventory();
+  return true;
 }
 
 function signedOut(message) {

@@ -1,5 +1,5 @@
 .game-heading .guide-trigger { margin-left: auto; }
-.guide-trigger, .guide-actions button:not(.cta), .upgrade-presets button, .skin-card-action {
+.guide-trigger, .guide-actions button:not(.cta), .upgrade-presets button, .upgrade-speeds button, .skin-card-action {
   border: 1px solid #55406c;
   padding: 6px 12px;
   border-radius: 9px;
@@ -8,7 +8,8 @@
   font-weight: 650;
   font-size: .83rem;
 }
-.guide-trigger:hover, .guide-actions button:not(.cta):hover, .upgrade-presets button:hover, .skin-card-action:hover {
+.guide-trigger:hover, .guide-actions button:not(.cta):hover, .upgrade-presets button:hover,
+.upgrade-speeds button:hover:not(:disabled), .skin-card-action:hover {
   border-color: #b383ed;
   background: #352346;
 }
@@ -29,7 +30,7 @@
 .guide-text h3 { margin: 0 0 8px; }
 .guide-text p { margin: 0; color: #d7cdde; }
 .guide-actions { display: flex; justify-content: center; gap: 10px; align-items: center; margin-top: 15px; }
-.guide-actions button:disabled, #detail button:disabled, .upgrade-panel button:disabled,
+.guide-actions button:disabled, #detail button:disabled, .upgrade-panel button:disabled, .upgrade-heading-controls button:disabled,
 #skin-confirm button:disabled { opacity: .46; cursor: default; }
 
 .casino-slots .casino-layout { grid-template-columns: minmax(200px, .75fr) minmax(0, 2.4fr) minmax(190px, .7fr); }
@@ -41,11 +42,11 @@
 #detail { width: min(1040px, 96vw); max-height: min(92dvh, 960px); padding: clamp(14px, 3vw, 29px); }
 #detail.case-batch { width: min(1280px, 97vw); }
 #detail .close { z-index: 3; }
-.case-spotlight { min-height: 214px; display: grid; place-items: center; }
+.case-spotlight { min-height: 214px; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
 #detail #preview { width: min(215px, 52vw); }
 #detail h3 { text-align: left; margin-bottom: 11px; }
-.case-actions { display: flex; justify-content: center; align-items: end; gap: 12px; }
-.case-actions label, .upgrade-filters label {
+.case-actions { display: flex; justify-content: center; align-items: end; gap: clamp(5px, 2vw, 12px); }
+.case-count-field, .upgrade-filters label {
   display: grid;
   gap: 4px;
   color: #d8c8e5;
@@ -53,7 +54,7 @@
   text-align: left;
   min-width: 0;
 }
-.case-actions select, .upgrade-filters :is(input, select) {
+.upgrade-filters :is(input, select) {
   width: 100%;
   min-width: 0;
   min-height: 40px;
@@ -64,8 +65,65 @@
   color: #f3edff;
   font: inherit;
 }
-.case-actions .cta { margin: 0; min-height: 40px; }
-#case-reel { width: 100%; }
+#case-count { position: relative; }
+#case-count summary, .quick-spin {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #594573;
+  border-radius: 10px;
+  background: #171120;
+  color: #dec2ff;
+  cursor: pointer;
+}
+#case-count summary { padding: 0 11px; gap: 10px; list-style: none; font-weight: 720; }
+#case-count summary::-webkit-details-marker { display: none; }
+#case-count summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#case-count[open] summary { border-color: #b383ed; }
+#case-count[open] summary::after { transform: translateY(2px) rotate(225deg); }
+#case-count[inert] summary { opacity: .46; }
+.case-count-options {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 5px) 0 auto;
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  background: #171120;
+  border: 1px solid #594573;
+  border-radius: 10px;
+  box-shadow: 0 8px 20px #080510cc;
+}
+.case-count-options button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #ede3f7;
+  font: inherit;
+  font-weight: 720;
+}
+.case-count-options button:is(:hover, :focus-visible) { background: #30223f; }
+.case-count-options button[aria-pressed="true"] { background: #442960; }
+.case-count-options button[data-unaffordable] { color: #a39baa; }
+.case-actions .cta { margin: 0; min-height: 44px; padding-inline: clamp(8px, 2.5vw, 24px); }
+#detail #buy[data-unaffordable] { background: #45414b; color: #e1dbe6; opacity: 1; }
+.case-affordability { margin: 8px 0 0; color: #c9bdcf; font-size: .82rem; }
+.quick-spin { width: 44px; flex: 0 0 44px; padding: 0; justify-content: center; }
+.quick-spin svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.quick-spin:hover:not(:disabled), .quick-spin[aria-pressed="true"] { border-color: #b383ed; background: #392351; }
+.quick-spin[aria-pressed="true"] { color: #f1ddff; box-shadow: inset 0 0 12px #9f54e14d; }
+.quick-spin[aria-pressed="true"] svg { fill: #b981e7; }
+#case-sell-all { margin-top: 10px; }
+#case-reel { width: 100%; min-width: 0; }
 #case-reel.case-vertical {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(103px, 100%), 1fr));
@@ -92,28 +150,36 @@
 .case-reel-frame::after {
   content: '';
   position: absolute;
-  z-index: 2;
-  inset: 0 auto 0 calc(50% - 1px);
-  width: 2px;
+  z-index: 3;
+  inset: 1px auto auto 50%;
+  width: 18px;
+  height: 12px;
+  transform: translateX(-50%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
   pointer-events: none;
   background: #e6c6ff;
-  box-shadow: 0 0 10px 2px #c984ff80;
 }
 .case-reel-track { position: relative; display: flex; gap: 8px; overflow: visible; }
 .case-reel-track .skin-card { flex: 0 0 clamp(126px, 24vw, 155px); }
 .case-reel-track .skin-winner { outline: 1px solid #dcb4ff; box-shadow: 0 0 20px #8f4edf58; }
 .case-reel-track .skin-winner:only-child { margin-inline: auto; }
-.case-reel-frame:has(.skin-winner)::after { inset: 0 auto auto calc(50% - 7px); width: 14px; height: 10px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .case-vertical .case-reel-frame { height: clamp(208px, 38vh, 312px); padding: 0; border-radius: 10px; }
 .case-vertical .case-reel-frame::before { background: linear-gradient(0deg, #0c0814, transparent 16% 84%, #0c0814); }
-.case-vertical .case-reel-frame::after { inset: calc(50% - 1px) 0 auto; width: auto; height: 2px; }
+.case-vertical .case-reel-frame::after {
+  inset: calc(50% - 1px) 0 auto;
+  width: auto;
+  height: 2px;
+  clip-path: none;
+  transform: none;
+  box-shadow: 0 0 10px 2px #c984ff80;
+}
 .case-vertical .case-reel-frame:has(.skin-winner)::after { inset: calc(50% - 7px) auto auto 0; width: 8px; height: 14px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .case-vertical .case-reel-track { flex-direction: column; min-height: 100%; padding-inline: 3px; gap: 6px; }
 .case-vertical .case-reel-track .skin-card { flex-basis: 175px; }
 .case-vertical .skin-art { flex: none; height: 62px; aspect-ratio: auto; }
 .case-vertical .skin-detail { justify-items: center; align-content: center; padding: 4px 5px 5px; gap: 2px; text-align: center; }
 .case-vertical .skin-condition { justify-content: center; }
-.case-vertical .skin-model, .case-vertical .skin-rarity { font-size: .68rem; }
+.case-vertical .skin-model { font-size: .68rem; }
 .case-vertical .skin-name, .case-vertical .skin-price { font-size: .77rem; }
 .case-vertical .skin-winner:only-child { margin: auto 0; }
 #case-results:empty { display: none; }
@@ -151,7 +217,6 @@
 .skin-model, .skin-muted { color: #b9acc4; }
 .skin-model { font-size: .74rem; }
 .skin-name { font-size: .91rem; line-height: 1.2; overflow-wrap: anywhere; }
-.skin-rarity { color: var(--rarity); font-size: .74rem; line-height: 1.25; }
 .skin-condition { display: flex; flex-wrap: wrap; gap: 4px; }
 .skin-wear, .skin-mark { border: 1px solid #4d405d; border-radius: 5px; padding: 0 4px; color: #ddcfee; font-size: .71rem; }
 .skin-mark { color: #ffd394; border-color: #775430; }
@@ -163,6 +228,8 @@
 .skin-card-action { justify-self: start; margin-top: 4px; }
 #skin-confirm { width: min(380px, 92vw); }
 #skin-confirm-item { margin: 12px auto; max-width: 220px; }
+.inventory-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.inventory-heading h2, .inventory-heading button { margin: 0; }
 #inventory-panel .skin-grid { grid-template-columns: repeat(auto-fill, minmax(min(144px, 100%), 1fr)); }
 
 .upgrade-panel {
@@ -174,10 +241,15 @@
 }
 .upgrade-heading { justify-content: center; position: relative; }
 .upgrade-heading .guide-trigger { position: absolute; right: 0; bottom: 8px; }
-.upgrade-gear {
+.upgrade-heading-controls {
   position: absolute;
   bottom: 8px;
   left: 0;
+  display: flex;
+  gap: 6px;
+}
+.upgrade-heading-controls .quick-spin { width: 39px; min-height: 39px; flex-basis: 39px; }
+.upgrade-gear {
   display: grid;
   place-items: center;
   width: 39px;
@@ -229,7 +301,6 @@
 #upgrade-source { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; align-content: center; }
 #upgrade-source .upgrade-placeholder { grid-column: 1 / -1; }
 #upgrade-source .skin-detail { padding: 4px 5px 6px; }
-#upgrade-source .skin-rarity { display: none; }
 #upgrade-source .skin-model { display: none; }
 #upgrade-target { display: grid; place-items: center; }
 #upgrade-target .skin-card { width: min(220px, 100%); }
@@ -243,6 +314,18 @@
 #upgrade-coins:disabled { opacity: .48; }
 .upgrade-spin { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; }
 .upgrade-spin .cta { margin: 0; min-width: min(100%, 170px); }
+.upgrade-speeds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #423252;
+  border-radius: 11px;
+  background: #120e1b;
+}
+.upgrade-speeds button { border-color: transparent; background: transparent; }
+.upgrade-speeds button[aria-pressed="true"] { background: #472762; border-color: #a878d0; color: #f3e5ff; }
 .upgrade-wheel-wrap { position: relative; display: grid; place-items: center; width: min(100%, 318px); aspect-ratio: 1; }
 #upgrade-wheel { position: absolute; inset: 0; width: 100%; height: 100%; }
 .upgrade-needle { position: absolute; inset: 0; }
@@ -314,8 +397,10 @@
   .main-nav .nav-icon { display: none; }
   .guide-text { min-height: 0; }
   .game-heading .guide-trigger { margin-left: 0; }
-  .upgrade-heading .guide-trigger { position: static; }
-  .upgrade-gear { position: static; flex: none; }
+  .upgrade-heading { flex-wrap: wrap; }
+  .upgrade-heading h1 { order: -1; flex-basis: 100%; text-align: center; }
+  .upgrade-heading-controls, .upgrade-heading .guide-trigger { position: static; }
+  .upgrade-heading .guide-trigger { margin-left: auto; }
   #upgrade-source { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #detail .skin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
