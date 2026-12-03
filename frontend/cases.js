@@ -19,6 +19,7 @@ const state = { user: null, cases: [], inventory: [], history: [] };
 let pendingTopUp = null;  // { amount, requestId }
 let afterAuth = null;     // куда вернуться после входа: { hash, caseCode }
 let gameHistoryRequest = 0;
+let topUpHistoryRequest = 0;
 
 // ---------------------------------------------------------------------------
 // API
@@ -198,6 +199,57 @@ async function loadGameHistory() {
   } catch (error) {
     if (current()) status.textContent = error.message;
   }
+}
+
+async function loadTopUpHistory() {
+  const userId = state.user?.id;
+  if (!userId) return;
+  const request = ++topUpHistoryRequest;
+  const current = () => request === topUpHistoryRequest && userId === state.user?.id;
+  const status = get('top-ups-status');
+  const table = get('top-ups-table');
+  table.hidden = true;
+  status.hidden = false;
+  status.textContent = 'Загружаем пополнения…';
+  try {
+    const { items } = await api('/wallet/top-ups');
+    if (!current()) return;
+    get('top-ups-rows').replaceChildren(...items.map(topUpHistoryRow));
+    table.hidden = !items.length;
+    status.hidden = Boolean(items.length);
+    status.textContent = items.length ? '' : 'Пополнений пока не было. Нажмите «Пополнить» в обзоре кабинета.';
+  } catch (error) {
+    if (current()) {
+      status.hidden = false;
+      status.textContent = error.message;
+    }
+  }
+}
+
+function topUpHistoryRow(item) {
+  const row = document.createElement('tr');
+  const identity = document.createElement('div');
+  identity.className = 'game-history-name';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  svg.classList.add('game-history-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', item.source === 'admin' ? '#icon-shield' : '#icon-coin');
+  svg.append(use);
+  const label = document.createElement('div');
+  const name = document.createElement('strong');
+  name.textContent = item.source === 'admin' ? 'Начисление администратора' : 'Пополнение';
+  const date = document.createElement('time');
+  date.dateTime = item.createdAt;
+  date.textContent = dateFormat.format(new Date(item.createdAt));
+  label.append(name, date);
+  identity.append(svg, label);
+  row.insertCell().append(identity);
+  row.insertCell().textContent = numberFormat.format(item.balanceAfter);
+  const amount = row.insertCell();
+  amount.dataset.result = 'won';
+  amount.textContent = '+' + numberFormat.format(item.amount);
+  return row;
 }
 
 function gameHistoryRow(game) {
@@ -490,6 +542,7 @@ topUpForm.onsubmit = async event => {
     state.user.balance = data.balance;
     render();
     get('top-up-status').textContent = 'Начислено ' + numberFormat.format(amount) + ' ' + coinWord(amount) + '. Баланс: ' + numberFormat.format(data.balance) + '.';
+    if (!get('top-ups-panel').hidden) void loadTopUpHistory();
   } catch (error) {
     if (error.status !== 0) pendingTopUp = null;
     get('top-up-status').textContent = error.message;
@@ -505,7 +558,7 @@ renderTopUp();
 // Навигация по разделам
 // ---------------------------------------------------------------------------
 function showPage() {
-  const routes = { '#account': 'overview', '#collection': 'inventory', '#account/inventory': 'inventory', '#account/history': 'history', '#account/games': 'game-history', '#account/settings': 'settings' };
+  const routes = { '#account': 'overview', '#collection': 'inventory', '#account/inventory': 'inventory', '#account/history': 'history', '#account/games': 'game-history', '#account/top-ups': 'top-ups', '#account/settings': 'settings' };
   const casinoRoutes = ['#slots', '#rocket'];
   let hash = location.hash;
   let reason = '';
@@ -590,11 +643,16 @@ function showPage() {
     if (!get('inventory-panel').hidden) window.ScrumDropSkins.refreshInventory();
     get('history-panel').hidden = !['overview', 'history'].includes(tab);
     get('game-history-panel').hidden = tab !== 'game-history';
+    get('top-ups-panel').hidden = tab !== 'top-ups';
     get('settings-panel').hidden = tab !== 'settings';
-    document.querySelector('.spotlight').hidden = tab === 'game-history';
+    document.querySelector('.spotlight').hidden = tab === 'game-history' || tab === 'top-ups';
     if (tab === 'game-history') {
       document.title = 'ScrumDrop — История игр';
       void loadGameHistory();
+    }
+    if (tab === 'top-ups') {
+      document.title = 'ScrumDrop — История пополнений';
+      void loadTopUpHistory();
     }
     const heading = document.querySelector('.profile-main section:not([hidden]) :is(h1,h2)');
     heading.tabIndex = -1;
@@ -689,6 +747,8 @@ reaction.onclick = () => {
 // ---------------------------------------------------------------------------
 window.ScrumDrop = Object.freeze({
   api,
+  /** Адрес API — для запросов, которые отдают или принимают файлы, а не JSON. */
+  apiBase: API,
   uuid,
   coins,
   coinWord,

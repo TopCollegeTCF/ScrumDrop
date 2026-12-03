@@ -331,6 +331,16 @@
     return `<div class="result">${esc(r.summary)}${pots}</div>`;
   }
 
+  /**
+   * Какие карты подсветить. Сервер присылает comboCards у каждого места: во время раздачи —
+   * ваша комбинация (пара, сет, стрит…), после вскрытия — только выигрышная комбинация.
+   */
+  function comboHighlight(view) {
+    const highlight = new Set();
+    for (const s of view.seats) for (const c of s.comboCards || []) highlight.add(c);
+    return highlight;
+  }
+
   function tableHtml(ctx) {
     const { view, session } = ctx;
     const n = view.seats.length;
@@ -338,10 +348,8 @@
     const you = view.seats[youIdx];
     const r = view.result;
 
-    // Победители банка и их лучшие 5 карт подсвечиваются.
     const winners = new Set(r && view.stage === 'finished' ? r.pots.flatMap(p => p.winners) : []);
-    const highlight = new Set();
-    if (r?.showdown) for (const id of r.pots[0]?.winners || []) (r.bestCards[id] || []).forEach(c => highlight.add(c));
+    const highlight = comboHighlight(view);
     const seatName = id => {
       const s = view.seats.find(x => x.id === id);
       return s ? (s.isYou ? 'Вы' : s.name) : id;
@@ -360,7 +368,7 @@
       ? `<div class="leave-confirm" role="group" aria-label="Встать из-за стола?">Карты будут сброшены, поставленное останется в банке.
            <button type="button" class="btn small danger" data-action="leave-yes">Встать</button>
            <button type="button" class="btn small ghost" data-action="leave-no">Остаться</button></div>`
-      : `<button type="button" class="btn small ghost" data-action="leave"${ctx.busy || ctx.closed ? ' disabled' : ''}${inHand ? ' data-confirm="1"' : ''}>Встать из-за стола</button>`;
+      : `<button type="button" class="btn small leave-btn" data-action="leave"${ctx.busy || ctx.closed ? ' disabled' : ''}${inHand ? ' data-confirm="1"' : ''}>Встать из-за стола</button>`;
 
     const st = session.stats;
     return `
@@ -387,10 +395,6 @@
         <div class="controls game-dock">${controlsHtml(ctx)}</div>
       </div>
       <aside class="side-col">
-        <section class="log-col" aria-label="Ход раздачи">
-          <h3>Ход раздачи</h3>
-          <ol class="log">${view.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
-        </section>
         <div data-slot="combos"></div>
       </aside>
     </div>`;
@@ -588,8 +592,7 @@
     const youIdx = you ? you.seat : 0; // зритель смотрит со стороны места 1
     const r = view.result;
     const winners = new Set(r && view.stage === 'finished' ? r.pots.flatMap(p => p.winners) : []);
-    const highlight = new Set();
-    if (r?.showdown) for (const id of r.pots[0]?.winners || []) (r.bestCards[id] || []).forEach(c => highlight.add(c));
+    const highlight = comboHighlight(view);
     const seatName = id => {
       const s = view.seats.find(x => x.id === id);
       return s ? (s.isYou ? 'Вы' : s.name) : id;
@@ -632,7 +635,7 @@
         ? `<div class="leave-confirm" role="group" aria-label="Встать из-за стола?">Карты будут сброшены, фишки вернутся после раздачи.
              <button type="button" class="btn small danger" data-action="room-leave-yes">Встать</button>
              <button type="button" class="btn small ghost" data-action="leave-no">Остаться</button></div>`
-        : `${away}<button type="button" class="btn small ghost" data-action="room-leave"${dis}${inHand ? ' data-confirm="1"' : ''}>Встать из-за стола</button>`;
+        : `${away}<button type="button" class="btn small leave-btn" data-action="room-leave"${dis}${inHand ? ' data-confirm="1"' : ''}>Встать из-за стола</button>`;
     } else {
       right = `<button type="button" class="btn small ghost" data-action="room-lobby"${dis}>К списку комнат</button>`;
     }
@@ -657,10 +660,6 @@
         <div class="controls game-dock">${roomControlsHtml(room)}</div>
       </div>
       <aside class="side-col">
-        <section class="log-col" aria-label="Ход раздачи">
-          <h3>Ход раздачи</h3>
-          <ol class="log">${view.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
-        </section>
         <div data-slot="combos"></div>
       </aside>
     </div>`;
@@ -789,7 +788,7 @@
 
     const combosSlot = root.querySelector('[data-slot="combos"]');
     if (combosSlot) {
-      updateCombos(store.view);
+      updateCombos(store.room ? store.room.view : store.view);
       combosSlot.replaceWith(combosPanel);
     }
 

@@ -243,3 +243,27 @@ test('бот выбирает только разрешённые действи
     assert.equal(t.stage, 'finished');
   }
 });
+
+test('подсветка: своя комбинация во время раздачи, после вскрытия — только у победителя', () => {
+  const t = table([1000, 1000], 1);
+  // У игрока пара королей с бордом, у бота — пара тузов (побеждает).
+  rig(t, [h('Kc 2d'), h('Ah Ad')], h('Kd 7s 8h 3c Jd'));
+  assert.deepEqual(buildView(t, 0).seats[0]!.comboCards, []); // до флопа комбинации нет
+  applyAction(t, 0, { type: 'call' });
+  applyAction(t, 1, { type: 'check' });
+  const flop = buildView(t, 0);
+  assert.equal(flop.board.length, 3);
+  assert.deepEqual([...flop.seats[0]!.comboCards].sort(), ['Kc', 'Kd']);
+  assert.deepEqual(flop.seats[1]!.comboCards, []); // чужую руку не видно
+  while (t.stage !== 'finished') applyAction(t, t.toAct, { type: 'check' });
+  const end = buildView(t, 0);
+  assert.deepEqual(end.result?.pots[0]?.winners, [t.seats[1]!.id]);
+  assert.deepEqual(end.seats[0]!.comboCards, []); // проигравшая рука не подсвечивается
+  assert.deepEqual([...end.seats[1]!.comboCards].sort(), ['Ad', 'Ah']);
+});
+
+test('подсветка: карманная пара до флопа', () => {
+  const t = table([1000, 1000], 1);
+  rig(t, [h('Qc Qd'), h('2c 7d')], h('Kd 8s 5h 3c 4d'));
+  assert.deepEqual(buildView(t, 0).seats[0]!.comboCards, ['Qc', 'Qd']);
+});

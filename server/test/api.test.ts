@@ -384,6 +384,14 @@ describe('апгрейдер, кошелёк, мини-игра', () => {
         ['signup_bonus', 100],
       ],
     );
+
+    // История пополнений: только пополнения, без стартового бонуса.
+    const topUps = await player.get('/wallet/top-ups');
+    assert.equal(topUps.status, 200);
+    assert.deepEqual(
+      topUps.data.items.map((t: { source: string; amount: number; balanceAfter: number }) => [t.source, t.amount, t.balanceAfter]),
+      [['top_up', 300, 400]],
+    );
   });
 
   test('рекорд реакции сохраняется только если он лучше', async () => {

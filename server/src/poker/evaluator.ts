@@ -37,7 +37,12 @@ export interface HandValue {
   name: string;
   /** 5 карт, из которых состоит комбинация. */
   best: Card[];
+  /** Только карты самой комбинации, без кикеров (пара — 2 карты, две пары — 4, стрит — 5…). */
+  combo: Card[];
 }
+
+/** Сколько карт из best образуют саму комбинацию — по категории (0 — старшая карта … 8 — стрит-флеш). */
+const COMBO_SIZE = [1, 2, 4, 3, 5, 5, 5, 4, 5] as const;
 
 /** Старший ранг стрита в битовой маске рангов или 0. */
 function straightHigh(mask: number): number {
@@ -200,5 +205,7 @@ export function evaluate(cards: Card[]): HandValue {
     throw new Error(`Для оценки нужно 5–7 карт, получено ${cards.length}`);
   }
   const a = analyzeCodes(cards.map(cardCode));
-  return { category: a.category, score: scoreOf(a), name: describe(a), best: pickBest(cards, a) };
+  const best = pickBest(cards, a);
+  // pickBest кладёт карты комбинации первыми, кикеры — в конец.
+  return { category: a.category, score: scoreOf(a), name: describe(a), best, combo: best.slice(0, COMBO_SIZE[a.category]) };
 }

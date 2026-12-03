@@ -4,6 +4,7 @@ import { config } from './config.ts';
 import { pool } from './db.ts';
 import type { Queryable } from './db.ts';
 import { HttpError } from './http.ts';
+import { banActive } from './users.ts';
 
 export interface Auth {
   userId: number;
@@ -55,8 +56,10 @@ export function clearSessionCookie(res: Response) {
 export const loadSession: RequestHandler = async (req, res, next) => {
   const token = readCookie(req.headers.cookie, config.sessionCookie);
   if (token && token.length <= 128) {
+    // Сессии заблокированного игрока не действуют (при бане они ещё и удаляются).
     const { rows } = await pool.query<{ id: number; user_id: number }>(
-      `SELECT id, user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()`,
+      `SELECT s.id, s.user_id FROM sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT ${banActive('u')}`,
       [hashToken(token)],
     );
     const row = rows[0];

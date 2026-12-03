@@ -67,6 +67,12 @@ dialog{width:min(390px,90vw);padding:24px;border-radius:22px;text-align:center;b
 .reaction:hover { background:#392154 }
 .reaction.ready,.reaction.ready:hover { background:#a1ea61; color:#11190a }
 .top-up { margin-top:10px; padding:5px 8px; font-size:.875rem }
+/* «Пополнить» в кабинете — заметная зелёная кнопка, как основные действия сайта. */
+.top-up.top-up-main { gap:6px; padding:8px 16px; border:1px solid #c4ff8b; border-radius:9px; background:#a1ea61; color:#14210b; font-size:.95rem; font-weight:750; box-shadow:0 0 0 1px #a1ea6133, 0 4px 18px #a1ea6140 }
+.top-up.top-up-main:hover { border-color:#d8ffb4; background:#b9f984; color:#14210b }
+.top-up.top-up-main span { font-size:1.15em; line-height:1 }
+.top-up-history-link { display:block; width:max-content; margin-top:8px; color:#b9a7cc; font-size:.8rem; text-decoration:underline; text-underline-offset:3px }
+.top-up-history-link:hover { color:#e6dcef }
 .avatars { padding:0; margin:24px 0 0; border:0 }
 .avatars legend { margin-bottom:8px }
 #avatar-options { display:flex; gap:9px; flex-wrap:wrap }
@@ -145,6 +151,9 @@ button:disabled { opacity:.6; cursor:progress }
 
 .site-icons { position:absolute; pointer-events:none }
 .bar .wallet,.bar .profile-link { display:inline-flex; align-items:center; gap:7px; white-space:nowrap }
+/* «Войти» всегда справа: без кошелька (гость) кнопка сама прижимается к правому краю. */
+.bar .profile-link { margin-left:auto }
+.bar .wallet:not([hidden]) + .profile-link { margin-left:0 }
 .wallet-icon,.profile-icon { width:18px; height:18px }
 .wallet-icon { color:#c39bff }
 .profile-icon { color:#c49bff }
@@ -174,7 +183,7 @@ button:disabled { opacity:.6; cursor:progress }
 .game-history-name time { color:#a89bb1; font-size:.75rem }
 .game-history-icon { width:30px; height:30px; padding:4px; border:1px solid #51386a; border-radius:8px; background:#241632; color:#d2a9fa }
 @media (min-width:651px) {
-  .dashboard:has(#game-history-panel:not([hidden])) { grid-template-columns:minmax(170px,.95fr) minmax(0,4.3fr) }
+  .dashboard:has(#game-history-panel:not([hidden]),#top-ups-panel:not([hidden])) { grid-template-columns:minmax(170px,.95fr) minmax(0,4.3fr) }
 }
 @media (max-width:630px) {
   .home-menu { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }

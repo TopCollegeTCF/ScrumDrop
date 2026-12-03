@@ -48,6 +48,14 @@
 .casino button:disabled { opacity: .46; cursor: default; }
 .casino-secondary { margin-top: 12px; }
 .casino-error { margin: 11px 0 0; color: #ffb6c3; font-size: .9rem; }
+.casino-history-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 17px; }
+.casino-history-head h2 { margin: 0; }
+.casino-history-toggle { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 4px 11px 4px 5px; border: 1px solid #392749; border-radius: 999px; background: var(--accent-dark); color: var(--muted); font-size: .8rem; font-weight: 700; }
+.casino-history-toggle::before { content: ''; width: 28px; height: 16px; border-radius: 999px; background: #3a2d4a radial-gradient(circle at 8px 50%, #cbb8de 5px, transparent 5.5px); transition: background .18s; }
+.casino-history-toggle[aria-checked="true"] { border-color: #925dc9; color: #f0dbff; }
+.casino-history-toggle[aria-checked="true"]::before { background: #8a4fd8 radial-gradient(circle at 20px 50%, #fff 5px, transparent 5.5px); }
+.casino-history-toggle:hover { border-color: var(--accent); }
+.casino-history:has(#slots-history-body[hidden]) .casino-history-head { margin-bottom: 0; }
 .casino-history ul, .casino-rules ul { list-style: none; padding: 0; margin: 0; }
 .casino-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; border-top: 1px solid var(--line); padding-block: 10px; }
 .casino-history li div { display: grid; gap: 1px; min-width: 0; }

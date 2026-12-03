@@ -625,5 +625,11 @@
     }
     if (!$('upgrade').hidden && !upgradeBusy && Number(coinSlider.max) !== (user?.balance ?? 0)) renderUpgrade();
   });
-  window.ScrumDropSkins = Object.freeze({ openCase, showUpgrade, refreshInventory });
+  window.ScrumDropSkins = Object.freeze({
+    openCase,
+    showUpgrade,
+    refreshInventory,
+    /** Карточка предмета инвентаря (для админ-панели): row — элемент из /api/inventory. */
+    inventoryCard: row => skinCard(inventoryCard(row)),
+  });
 })();

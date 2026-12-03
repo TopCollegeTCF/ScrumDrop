@@ -24,7 +24,7 @@ import type {
   PublicView,
   Stage,
 } from './types.ts';
-import { cardsText, cryptoRandomInt, newDeck, shuffle, type RandomInt } from './cards.ts';
+import { cardsText, cryptoRandomInt, newDeck, rankValue, shuffle, type RandomInt } from './cards.ts';
 import { evaluate, type HandValue } from './evaluator.ts';
 
 export type BotStyle = 'tight' | 'balanced' | 'aggressive' | 'loose';
@@ -469,6 +469,7 @@ function finishByFold(state: TableState, winner: Seat) {
     pots: [{ amount: pot, winners: [winner.id], handName: null }],
     handNames: {},
     bestCards: {},
+    comboCards: {},
     summary,
   };
   state.stage = 'finished';
@@ -564,11 +565,13 @@ function showdown(state: TableState) {
 
   const handNames: Record<string, string> = {};
   const bestCards: Record<string, Card[]> = {};
+  const comboCards: Record<string, Card[]> = {};
   for (const [i, v] of values) {
     handNames[seatAt(state, i).id] = v.name;
     bestCards[seatAt(state, i).id] = v.best;
+    comboCards[seatAt(state, i).id] = v.combo;
   }
-  state.result = { showdown: true, pots: potResults, handNames, bestCards, summary };
+  state.result = { showdown: true, pots: potResults, handNames, bestCards, comboCards, summary };
   state.stage = 'finished';
   state.toAct = -1;
 }
@@ -579,6 +582,7 @@ function showdown(state: TableState) {
 export function buildView(state: TableState, viewerIdx: number): PublicView {
   const result = state.result;
   const reveal = state.stage === 'finished' && result?.showdown === true;
+  const mainWinners = new Set(reveal ? (result?.pots[0]?.winners ?? []) : []);
   const total = totalPot(state);
   const streetBets = state.seats.reduce((sum, s) => sum + s.bet, 0);
 
@@ -599,8 +603,22 @@ export function buildView(state: TableState, viewerIdx: number): PublicView {
         cards = open ? [...s.hole] : s.hole.map(() => null);
       }
       let handName: string | null = null;
-      if (reveal && isActive(s)) handName = result?.handNames[s.id] ?? null;
-      else if (isYou && s.inHand && state.board.length >= 3) handName = evaluate([...s.hole, ...state.board]).name;
+      let comboCards: Card[] = [];
+      if (reveal && isActive(s)) {
+        handName = result?.handNames[s.id] ?? null;
+        // После вскрытия подсвечивается только выигрышная комбинация, проигравшие руки — нет.
+        if (mainWinners.has(s.id)) comboCards = result?.comboCards?.[s.id] ?? result?.bestCards[s.id] ?? [];
+      } else if (isYou && s.inHand && !s.folded && state.stage !== 'finished' && s.hole.length === 2) {
+        if (state.board.length >= 3) {
+          const value = evaluate([...s.hole, ...state.board]);
+          handName = value.name;
+          if (value.category > 0) comboCards = value.combo; // «Старшая карта» — не комбинация
+        } else if (rankValue(s.hole[0]!) === rankValue(s.hole[1]!)) {
+          comboCards = [...s.hole]; // карманная пара до флопа
+        }
+      } else if (isYou && s.inHand && state.board.length >= 3) {
+        handName = evaluate([...s.hole, ...state.board]).name;
+      }
       return {
         id: s.id,
         name: s.name,
@@ -617,6 +635,7 @@ export function buildView(state: TableState, viewerIdx: number): PublicView {
         lastAction: s.lastAction,
         cards,
         handName,
+        comboCards,
         won: s.won,
       };
     }),
