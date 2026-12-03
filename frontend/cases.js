@@ -2,6 +2,13 @@
 // ScrumDrop — фронтенд, работающий с серверным API (/api).
 // Баланс, коллекция, история, имя и аватарка хранятся на сервере в PostgreSQL.
 
+const siteHeader = document.querySelector('body > header');
+function updateHeaderOffset() {
+  document.documentElement.style.scrollPaddingTop = siteHeader.offsetHeight + 'px';
+}
+updateHeaderOffset();
+new ResizeObserver(updateHeaderOffset).observe(siteHeader);
+
 const get = id => document.getElementById(id);
 const API = document.querySelector('meta[name="scrumdrop-api"]')?.content || '/api';
 const avatarCodes = ['prism', 'orbit', 'leaf', 'moon', 'eclipse'];
