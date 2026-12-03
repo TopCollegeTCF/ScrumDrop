@@ -3,11 +3,22 @@ const canvas=document.querySelector('#flight-sky'), ctx=canvas.getContext('2d');
 const start=document.querySelector('#flight-start'), status=document.querySelector('#flight-status');
 const distance=document.querySelector('#flight-distance'), score=document.querySelector('#flight-score');
 const step=1/120, clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-const deckStart=330, deckEnd=410, deckHeight=6;
+const deckHeight=6, deckLength=80;
+const saved=document.querySelector('#flight-saved');
+const savedKey='scrumdrop-flight-saved-v1';
+let deckStart, deckEnd, result=null;
+function showSaved(){
+  saved.textContent='Сохранено: '+Number(localStorage.getItem(savedKey)||0).toLocaleString('ru-RU');
+}
+showSaved();
+window.addEventListener('storage',event=>{if(event.key===savedKey)showSaved()});
 let launchSpeed, penalty=false;
 let plane, rings, active=false, frame=0, last, remainder=0;
 let width=0,height=0,scale=1, ceiling=0, bonus=0, segment=0, flash=0, time=0;
 function reset(launch=false){
+  deckStart=launch?260+Math.floor(Math.random()*151):Infinity;
+  deckEnd=deckStart+deckLength;
+  result=null;
   launchSpeed=launch?20+Math.floor(Math.random()*13):25;
   plane={x:0,y:7,vx:launchSpeed,vy:launchSpeed*.26,pitch:.35,turn:0};
   rings=[{x:36,y:19+(Math.random()-.5)*14,value:2}];
@@ -21,13 +32,24 @@ function reset(launch=false){
 }
 function points(){return Math.floor(plane.x)+bonus}
 function hud(){
-  distance.textContent=plane.x<deckStart?'До палубы '+Math.ceil(deckStart-plane.x)+' м':'Палуба · '+Math.max(0,Math.ceil(deckEnd-plane.x))+' м';
-  if(active && plane.x>=deckStart-75 && flash===0)status.textContent='Заход на посадку';
-  score.textContent=points()+' очков';
+  if(!active)distance.textContent='Дистанция · '+Math.floor(plane.x)+' м';
+  else if(plane.x<deckStart)distance.textContent='До палубы '+Math.ceil(deckStart-plane.x)+' м';
+  else if(plane.x<=deckEnd)distance.textContent='Палуба · '+Math.ceil(deckEnd-plane.x)+' м';
+  else distance.textContent='За палубой';
+  if(active && plane.x>=deckStart-75 && flash===0)status.textContent=plane.x>deckEnd?'Самолёт перелетел корабль':'Заход на посадку';
+  score.textContent=(result??points())+' очков';
 }
-function finish(message){
+function finish(landed){
   active=false;start.disabled=false;start.textContent='Ещё полёт';
-  status.textContent=message+' Дистанция '+Math.floor(plane.x)+' м · '+points()+' очков.';
+  result=landed?points():0;
+  if(landed){
+    const total=Number(localStorage.getItem(savedKey)||0)+result;
+    localStorage.setItem(savedKey,String(total));
+    showSaved();
+    status.textContent='Посадка на корабль! Сохранено очков за полёт: '+result+'.';
+  }else{
+    status.textContent='Самолёт упал в воду. Потеряно очков за полёт: '+points()+'.';
+  }
 }
 function advance(dt){
   const p=plane, speed=Math.hypot(p.vx,p.vy), path=Math.atan2(p.vy,p.vx);
@@ -69,13 +91,15 @@ function advance(dt){
     const x=oldX+(p.x-oldX)*(oldY-contact)/(oldY-p.y);
     if(x>=deckStart && x<=deckEnd){
       p.x=x;p.y=contact;p.vx=p.vy=p.pitch=p.turn=0;
-      finish('Посадка на корабль!');return;
+      finish(true);return;
     }
   }
-  if(p.y<=1){p.y=1;finish('Самолёт коснулся воды.')}
-  else if(p.x>=deckStart && p.y<contact)finish('Самолёт задел борт.');
-  else if(p.x>deckEnd)finish('Самолёт перелетел палубу.');
-
+  // При ударе о борт самолёт остаётся у кормы и падает в воду.
+  if(p.x>=deckStart && p.x<=deckEnd && p.y<contact){
+    p.x=deckStart-4;
+    p.vx=3;p.vy=Math.min(-6,p.vy);
+  }
+  if(p.y<=1){p.y=1;finish(false)}
 }
 function poly(vertices,color){
   ctx.beginPath();vertices.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
