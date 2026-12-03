@@ -5,7 +5,7 @@ import { config } from '../config.ts';
 import { isUniqueViolation, pool, withTransaction } from '../db.ts';
 import { HttpError, parse, rateLimit } from '../http.ts';
 import { clearSessionCookie, createSession, getAuth, setSessionCookie } from '../session.ts';
-import { getUserProfile } from '../users.ts';
+import { banActive, bannedError, getUserProfile } from '../users.ts';
 
 export const authRouter = Router();
 
@@ -105,8 +105,14 @@ authRouter.post('/register', authLimiter, async (req, res) => {
 /** POST /api/auth/login — вход по логину или почте. */
 authRouter.post('/login', authLimiter, async (req, res) => {
   const body = parse(loginSchema, req.body);
-  const { rows } = await pool.query<{ id: number; password_hash: string }>(
-    `SELECT id, password_hash FROM users
+  const { rows } = await pool.query<{
+    id: number;
+    password_hash: string;
+    banned: boolean;
+    banned_until: Date | null;
+    ban_reason: string | null;
+  }>(
+    `SELECT id, password_hash, ${banActive()} AS banned, banned_until, ban_reason FROM users
       WHERE lower(username) = lower($1) OR lower(email) = lower($1)
       LIMIT 1`,
     [body.login],
@@ -116,6 +122,8 @@ authRouter.post('/login', authLimiter, async (req, res) => {
   if (!user || !passwordOk) {
     throw new HttpError(401, 'invalid_credentials', 'Неверный логин или пароль');
   }
+  // О бане сообщаем только после верного пароля: по одному логину нельзя узнать, заблокирован ли игрок.
+  if (user.banned) throw bannedError(user.banned_until, user.ban_reason);
 
   const session = await withTransaction(async (db) => {
     await db.query(`UPDATE users SET last_login_at = now() WHERE id = $1`, [user.id]);

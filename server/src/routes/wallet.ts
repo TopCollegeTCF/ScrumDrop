@@ -64,6 +64,39 @@ walletRouter.get('/', async (_req, res) => {
   });
 });
 
+interface TopUpRow {
+  id: number;
+  type: string;
+  amount: number;
+  balance_after: number;
+  created_at: Date;
+}
+
+/**
+ * GET /api/wallet/top-ups — история пополнений: демо-пополнения игрока и начисления администратора
+ * (списания и причины корректировок сюда не попадают). Последние 100 записей, новые сверху.
+ */
+walletRouter.get('/top-ups', async (_req, res) => {
+  const { userId } = auth(res);
+  const { rows } = await pool.query<TopUpRow>(
+    `SELECT id, type, amount, balance_after, created_at
+       FROM transactions
+      WHERE user_id = $1 AND (type = 'top_up' OR (type = 'admin_adjust' AND amount > 0))
+      ORDER BY created_at DESC, id DESC
+      LIMIT 100`,
+    [userId],
+  );
+  res.json({
+    items: rows.map((row) => ({
+      id: row.id,
+      source: row.type === 'top_up' ? 'top_up' : 'admin',
+      amount: row.amount,
+      balanceAfter: row.balance_after,
+      createdAt: row.created_at.toISOString(),
+    })),
+  });
+});
+
 /**
  * POST /api/wallet/top-up — демо-пополнение виртуальных монет (без карты и реальных денег).
  * requestId защищает от двойного начисления при повторе запроса.

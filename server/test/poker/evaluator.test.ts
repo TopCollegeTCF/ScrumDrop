@@ -86,3 +86,13 @@ test('быстрая оценка совпадает с перебором на 
     assert.equal(evaluate(fast.best).score, fast.score, `best of ${cards.join(' ')}`);
   }
 });
+
+test('combo — только карты комбинации, без кикеров', () => {
+  const combo = (cards: string) => [...evaluate(h(cards)).combo].sort();
+  assert.deepEqual(combo('Ac Ad 7h 5s 3c 2d 9h'), ['Ac', 'Ad']);
+  assert.deepEqual(combo('Jc Jd 4h 4s 9c 8d 2h'), ['4h', '4s', 'Jc', 'Jd']);
+  assert.deepEqual(combo('8c 8d 8h Ks 2c 3d 4h'), ['8c', '8d', '8h']);
+  assert.deepEqual(combo('9c 9d 9h 9s Ac 3d 4h'), ['9c', '9d', '9h', '9s']);
+  assert.equal(evaluate(h('Tc Jd Qh Ks As 2d 2c')).combo.length, 5);
+  assert.deepEqual(combo('Ac Jd 9h 7s 5c 3d 2h'), ['Ac']);
+});

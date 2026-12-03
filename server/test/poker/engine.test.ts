@@ -12,7 +12,7 @@ import {
   type SeatInit,
   type TableState,
 } from '../../src/poker/engine.ts';
-import { chenScore, decideBotAction, estimateEquity, playBotsUntilHuman } from '../../src/poker/bot.ts';
+import { chenScore, decideBotAction, drawInfo, estimateEquity, playBotsUntilHuman } from '../../src/poker/bot.ts';
 import { chips, rig, seeded } from './helpers.ts';
 
 const h = (s: string) => s.split(' ') as Card[];
@@ -242,4 +242,61 @@ test('бот выбирает только разрешённые действи
     }
     assert.equal(t.stage, 'finished');
   }
+});
+
+test('подсветка: своя комбинация во время раздачи, после вскрытия — только у победителя', () => {
+  const t = table([1000, 1000], 1);
+  // У игрока пара королей с бордом, у бота — пара тузов (побеждает).
+  rig(t, [h('Kc 2d'), h('Ah Ad')], h('Kd 7s 8h 3c Jd'));
+  assert.deepEqual(buildView(t, 0).seats[0]!.comboCards, []); // до флопа комбинации нет
+  applyAction(t, 0, { type: 'call' });
+  applyAction(t, 1, { type: 'check' });
+  const flop = buildView(t, 0);
+  assert.equal(flop.board.length, 3);
+  assert.deepEqual([...flop.seats[0]!.comboCards].sort(), ['Kc', 'Kd']);
+  assert.deepEqual(flop.seats[1]!.comboCards, []); // чужую руку не видно
+  while (t.stage !== 'finished') applyAction(t, t.toAct, { type: 'check' });
+  const end = buildView(t, 0);
+  assert.deepEqual(end.result?.pots[0]?.winners, [t.seats[1]!.id]);
+  assert.deepEqual(end.seats[0]!.comboCards, []); // проигравшая рука не подсвечивается
+  assert.deepEqual([...end.seats[1]!.comboCards].sort(), ['Ad', 'Ah']);
+});
+
+test('подсветка: карманная пара до флопа', () => {
+  const t = table([1000, 1000], 1);
+  rig(t, [h('Qc Qd'), h('2c 7d')], h('Kd 8s 5h 3c 4d'));
+  assert.deepEqual(buildView(t, 0).seats[0]!.comboCards, ['Qc', 'Qd']);
+});
+
+test('дро: флеш и двусторонний стрит — сильные, гатшот — слабый, на ривере дро нет', () => {
+  assert.deepEqual(drawInfo(h('Ah 7h'), h('2h 9h Kc')), { strong: true, weak: false });
+  assert.deepEqual(drawInfo(h('8c 9d'), h('Th Js 2c')), { strong: true, weak: false });
+  assert.deepEqual(drawInfo(h('8c 9d'), h('Jh Qs 2c')), { strong: false, weak: true });
+  assert.deepEqual(drawInfo(h('Ac 2d'), h('3h 4s Kc')), { strong: false, weak: true }); // A-2-3-4: только пятёрка
+  assert.deepEqual(drawInfo(h('Ah 7h'), h('2h 9h Kc 3d 5s')), { strong: false, weak: false });
+  assert.deepEqual(drawInfo(h('Kc Qd'), h('2h 9h 4c')), { strong: false, weak: false });
+});
+
+test('бот не подглядывает: чужие карты и колода не меняют его решение', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const t = table([1000, 1000, 1000], 0, seed);
+    // Доводим до флопа, чтобы бот считал эквити по борду.
+    while (t.stage === 'preflop') applyAction(t, t.toAct, getLegalActions(t, t.toAct)!.canCheck ? { type: 'check' } : { type: 'call' });
+    if (t.stage === 'finished' || !t.seats[t.toAct]!.isBot) continue;
+    const idx = t.toAct;
+    const decide = () => decideBotAction(t, idx, seeded(seed * 31).float);
+    const before = decide();
+    // Подменяем всё, чего бот знать не должен: руки соперников и порядок колоды.
+    const hidden = new Set([...t.seats[idx]!.hole, ...t.board]);
+    const others = [...t.deck, ...t.seats.flatMap((s, i) => (i === idx ? [] : s.hole))].filter((c) => !hidden.has(c));
+    const shuffled = others.reverse();
+    t.seats.forEach((s, i) => {
+      if (i !== idx) s.hole = [shuffled.pop()!, shuffled.pop()!];
+    });
+    t.deck = shuffled;
+    assert.deepEqual(decide(), before, `seed ${seed}`);
+    checked++;
+  }
+  assert.ok(checked >= 10, `проверено ситуаций: ${checked}`);
 });

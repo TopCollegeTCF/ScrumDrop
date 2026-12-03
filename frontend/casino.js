@@ -77,6 +77,24 @@
     prepareSound();
   });
 
+  // «Последние вращения» можно свернуть: выбор запоминается в браузере.
+  const historyToggle = $('slots-history-toggle');
+  const historyBody = $('slots-history-body');
+  let historyOn = true;
+  try { historyOn = localStorage.getItem('scrumdrop-slots-history') !== 'off'; } catch {}
+  function showHistoryPanel() {
+    historyToggle.setAttribute('aria-checked', String(historyOn));
+    historyToggle.firstElementChild.textContent = historyOn ? 'Вкл' : 'Выкл';
+    historyToggle.title = historyOn ? 'Скрыть последние вращения' : 'Показать последние вращения';
+    historyBody.hidden = !historyOn;
+  }
+  historyToggle.addEventListener('click', () => {
+    historyOn = !historyOn;
+    try { localStorage.setItem('scrumdrop-slots-history', historyOn ? 'on' : 'off'); } catch {}
+    showHistoryPanel();
+  });
+  showHistoryPanel();
+
   function celebrate(frame) {
     if (!frame.payout || active !== slots || document.hidden) return;
     reels.classList.add('is-paying');

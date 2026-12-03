@@ -10,6 +10,9 @@ import { pool, withTransaction } from '../db.ts';
 import type { Queryable } from '../db.ts';
 import { HttpError, parse, requestIdSchema } from '../http.ts';
 import { auth } from '../session.ts';
+import { backupRouter } from './backup.ts';
+import { INVENTORY_SELECT, toInventoryItem, type InventoryRow } from './inventory.ts';
+import { banActive } from '../users.ts';
 
 export const adminRouter = Router();
 
@@ -24,6 +27,8 @@ export const requireAdmin: RequestHandler = async (_req, res, next) => {
 };
 
 adminRouter.use(requireAdmin);
+// Резервные копии базы — только главному администратору (проверка внутри backupRouter).
+adminRouter.use('/backup', backupRouter);
 
 // ---------------------------------------------------------------------------
 // Параметры запросов
@@ -64,6 +69,7 @@ const idSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 const usersQuery = z.object({
   q: optional(z.string().trim().max(100)),
   role: optional(z.enum(['user', 'admin'], { error: 'Роль — user или admin' })),
+  status: optional(z.enum(['banned', 'active'], { error: 'Статус — banned или active' })),
   sort: optional(z.enum(USER_SORT_KEYS, { error: 'Неизвестная сортировка' })),
   ...page,
 });
@@ -88,15 +94,17 @@ const balanceSchema = z.object({
     .number({ error: 'Укажите сумму' })
     .int('Сумма — целое число монет')
     .refine((amount) => amount !== 0, 'Сумма не может быть нулевой')
+    .refine((amount) => Number.isSafeInteger(amount), 'Слишком большая сумма')
+    // Ограничение действует только на начисление: списывать можно сколько угодно (см. ниже).
     .refine(
-      (amount) => Math.abs(amount) <= config.adminAdjustMax,
-      `За одну операцию — не больше ${config.adminAdjustMax} монет`,
+      (amount) => amount < 0 || amount <= config.adminAdjustMax,
+      `За одну операцию можно начислить не больше ${config.adminAdjustMax} монет`,
     ),
-  reason: z
-    .string({ error: 'Укажите причину' })
-    .trim()
-    .min(3, 'Причина — от 3 до 200 символов')
-    .max(200, 'Причина — от 3 до 200 символов'),
+  // Причина необязательна: пустая строка, null или отсутствие поля — в журнал пишется NULL.
+  reason: z.preprocess(
+    (value) => (value == null || (typeof value === 'string' && value.trim() === '') ? undefined : value),
+    z.string({ error: 'Причина — строка' }).trim().max(200, 'Причина — не длиннее 200 символов').optional(),
+  ),
   requestId: requestIdSchema,
 });
 
@@ -104,6 +112,26 @@ const roleSchema = z.object({
   role: z.enum(['user', 'admin'], { error: 'Роль — user или admin' }),
   reason: optional(z.string().trim().min(1).max(200, 'Причина — не длиннее 200 символов')),
 });
+
+/** Пустая причина (нет поля, null, пробелы) — NULL в журнале. */
+const optionalReason = z.preprocess(
+  (value) => (value == null || (typeof value === 'string' && value.trim() === '') ? undefined : value),
+  z.string({ error: 'Причина — строка' }).trim().max(200, 'Причина — не длиннее 200 символов').optional(),
+);
+
+const banSchema = z.object({
+  reason: optionalReason,
+  // Срок в днях; null или нет поля — навсегда.
+  days: z
+    .number({ error: 'Срок — число дней' })
+    .int('Срок — целое число дней')
+    .min(1, 'Срок — от 1 до 3650 дней')
+    .max(3650, 'Срок — от 1 до 3650 дней')
+    .nullable()
+    .optional(),
+});
+
+const unbanSchema = z.object({ reason: optionalReason });
 
 function userIdParam(raw: unknown): number {
   const parsed = idSchema.safeParse(raw);
@@ -243,6 +271,8 @@ interface UserListRow {
   email: string;
   display_name: string;
   role: string;
+  is_main_admin: boolean;
+  banned: boolean;
   balance: number;
   created_at: Date;
   last_login_at: Date | null;
@@ -259,7 +289,7 @@ adminRouter.get('/users', async (req, res) => {
   const exactId = query.q && /^\d{1,15}$/.test(query.q) ? Number(query.q) : null;
   const { rows } = await pool.query<UserListRow>(
     `SELECT u.id, u.username, u.email, COALESCE(u.display_name, u.username) AS display_name,
-            u.role, u.balance, u.created_at, u.last_login_at,
+            u.role, u.is_main_admin, ${banActive('u')} AS banned, u.balance, u.created_at, u.last_login_at,
             COALESCE(t.total, 0)::bigint AS top_up_sum,
             (SELECT count(*) FROM bets b WHERE b.user_id = u.id) AS bets,
             (SELECT count(*) FROM case_openings o WHERE o.user_id = u.id) AS openings,
@@ -271,9 +301,10 @@ adminRouter.get('/users', async (req, res) => {
       WHERE ($1::text IS NULL OR u.username ILIKE $1 OR u.email ILIKE $1 OR u.display_name ILIKE $1
              OR u.id = $2::bigint)
         AND ($3::text IS NULL OR u.role = $3)
+        AND ($6::text IS NULL OR ($6 = 'banned') = ${banActive('u')})
       ORDER BY ${USER_SORTS[query.sort ?? 'created']}
       LIMIT $4 OFFSET $5`,
-    [pattern, exactId, query.role ?? null, query.limit, query.offset],
+    [pattern, exactId, query.role ?? null, query.limit, query.offset, query.status ?? null],
   );
   res.json({
     total: rows[0]?.total ?? 0,
@@ -283,6 +314,8 @@ adminRouter.get('/users', async (req, res) => {
       email: row.email,
       displayName: row.display_name,
       role: row.role,
+      isMainAdmin: row.is_main_admin,
+      banned: row.banned,
       balance: row.balance,
       createdAt: iso(row.created_at),
       lastLoginAt: iso(row.last_login_at),
@@ -299,6 +332,11 @@ interface UserDetailRow {
   email: string;
   display_name: string;
   role: string;
+  is_main_admin: boolean;
+  banned: boolean;
+  banned_at: Date | null;
+  banned_until: Date | null;
+  ban_reason: string | null;
   balance: number;
   created_at: Date;
   last_login_at: Date | null;
@@ -319,7 +357,8 @@ interface UserDetailRow {
 async function loadUserDetail(db: Queryable, userId: number) {
   const { rows } = await db.query<UserDetailRow>(
     `SELECT u.id, u.username, u.email, COALESCE(u.display_name, u.username) AS display_name,
-            u.role, u.balance, u.created_at, u.last_login_at,
+            u.role, u.is_main_admin, ${banActive('u')} AS banned, u.banned_at, u.banned_until, u.ban_reason,
+            u.balance, u.created_at, u.last_login_at,
             t.top_up_sum, t.top_up_count, t.admin_adjust_sum, t.signup_bonus_sum, t.ledger_sum,
             b.bets, b.staked, b.paid_out,
             o.openings, o.cases_spent,
@@ -355,6 +394,12 @@ async function loadUserDetail(db: Queryable, userId: number) {
     email: row.email,
     displayName: row.display_name,
     role: row.role,
+    /** Главный администратор: снять с него права нельзя. */
+    isMainAdmin: row.is_main_admin,
+    /** Последний бан: active — действует ли сейчас (временный мог закончиться). */
+    ban: row.banned_at
+      ? { active: row.banned, at: iso(row.banned_at), until: iso(row.banned_until), reason: row.ban_reason }
+      : null,
     balance: row.balance,
     createdAt: iso(row.created_at),
     lastLoginAt: iso(row.last_login_at),
@@ -380,12 +425,13 @@ async function loadUserDetail(db: Queryable, userId: number) {
 adminRouter.get('/users/:id', async (req, res) => {
   const userId = userIdParam(req.params.id);
   const user = await loadUserDetail(pool, userId);
-  const [transactions, bets, actions] = await Promise.all([
+  const [transactions, bets, actions, inventory] = await Promise.all([
     listTransactions({ userId, limit: 30, offset: 0 }),
     listBets({ userId, limit: 30, offset: 0 }),
     listActions({ userId, limit: 20, offset: 0 }),
+    loadInventory(userId),
   ]);
-  res.json({ user, transactions, bets, actions });
+  res.json({ user, transactions, bets, actions, inventory });
 });
 
 // ---------------------------------------------------------------------------
@@ -434,7 +480,10 @@ const toTransaction = (row: TransactionRow) => ({
 
 /**
  * POST /api/admin/users/:id/balance — начислить (amount > 0) или списать (amount < 0) монеты.
- * Только обычным игрокам; баланс не уходит в минус; причина обязательна.
+ * Только обычным игрокам. Начисление — не больше ADMIN_ADJUST_MAX за раз; списание — любой суммы:
+ * если она больше баланса, списывается весь баланс (баланс не уходит в минус), в ответе
+ * transaction.amount — сколько списано на самом деле, requested — сколько просили.
+ * Причина необязательна (пустая — NULL в журнале).
  * requestId защищает от двойной операции при повторе запроса.
  */
 adminRouter.post('/users/:id/balance', async (req, res) => {
@@ -460,19 +509,25 @@ adminRouter.post('/users/:id/balance', async (req, res) => {
     );
     const previous = existing[0];
     if (previous) {
-      if (previous.type !== 'admin_adjust' || previous.amount !== body.amount) {
+      // Списание больше баланса записывается урезанным до баланса — такой повтор тоже тот же запрос.
+      const sameDebit = body.amount < 0 && previous.amount < 0 && previous.amount >= body.amount;
+      if (previous.type !== 'admin_adjust' || (previous.amount !== body.amount && !sameDebit)) {
         throw new HttpError(409, 'request_id_reused', 'Этот requestId уже использован для другой операции');
       }
-      return { transaction: toTransaction(previous), balance: target.balance, repeated: true };
+      return {
+        transaction: toTransaction(previous),
+        balance: target.balance,
+        requested: body.amount,
+        repeated: true,
+      };
     }
 
-    if (target.balance + body.amount < 0) {
-      throw new HttpError(
-        409,
-        'balance_would_be_negative',
-        `Нельзя списать ${-body.amount}: на балансе игрока только ${target.balance}`,
-        { balance: target.balance },
-      );
+    // Списать можно сколько угодно: если сумма больше баланса, списывается весь баланс (до нуля).
+    const amount = body.amount < 0 ? -Math.min(-body.amount, target.balance) : body.amount;
+    if (amount === 0) {
+      throw new HttpError(409, 'balance_empty', 'На балансе игрока 0 монет — списывать нечего', {
+        balance: target.balance,
+      });
     }
 
     const { rows: inserted } = await db.query<{ id: number; balance_after: number }>(
@@ -482,7 +537,7 @@ adminRouter.post('/users/:id/balance', async (req, res) => {
        INSERT INTO transactions (user_id, type, amount, balance_after, request_id)
        SELECT $1, 'admin_adjust', $2::bigint, balance, $3 FROM updated
        RETURNING id, balance_after`,
-      [userId, body.amount, body.requestId],
+      [userId, amount, body.requestId],
     );
     const transaction = inserted[0]!;
     await db.query(
@@ -491,20 +546,117 @@ adminRouter.post('/users/:id/balance', async (req, res) => {
       [
         adminId,
         userId,
-        body.amount,
+        amount,
         transaction.id,
-        body.reason,
-        JSON.stringify({ balanceBefore: target.balance, balanceAfter: transaction.balance_after }),
+        body.reason ?? null,
+        JSON.stringify({
+          balanceBefore: target.balance,
+          balanceAfter: transaction.balance_after,
+          ...(amount !== body.amount ? { requested: body.amount } : {}),
+        }),
       ],
     );
     const { rows } = await db.query<TransactionRow>(`${TRANSACTION_SELECT} WHERE t.id = $1`, [transaction.id]);
-    return { transaction: toTransaction(rows[0]!), balance: transaction.balance_after, repeated: false };
+    return {
+      transaction: toTransaction(rows[0]!),
+      balance: transaction.balance_after,
+      requested: body.amount,
+      repeated: false,
+    };
   });
 
   res.status(result.repeated ? 200 : 201).json(result);
 });
 
-/** PATCH /api/admin/users/:id/role — выдать или снять права администратора (не себе). */
+const INVENTORY_LIMIT = 500;
+
+/** Инвентарь игрока для карточки: новые сверху, не больше INVENTORY_LIMIT предметов; count и value — по всему. */
+async function loadInventory(userId: number) {
+  const [{ rows }, { rows: totals }] = await Promise.all([
+    pool.query<InventoryRow>(
+      `${INVENTORY_SELECT} WHERE ii.user_id = $1 ORDER BY ii.acquired_at DESC, ii.id DESC LIMIT $2`,
+      [userId, INVENTORY_LIMIT],
+    ),
+    pool.query<{ count: number; value: number }>(
+      `SELECT count(*)::int AS count, COALESCE(sum(COALESCE(sv.price, 5)), 0)::bigint AS value
+         FROM inventory_items ii LEFT JOIN skin_variants sv ON sv.code = ii.skin_variant_code
+        WHERE ii.user_id = $1`,
+      [userId],
+    ),
+  ]);
+  return { items: rows.map(toInventoryItem), count: totals[0]!.count, value: totals[0]!.value };
+}
+
+/**
+ * POST /api/admin/users/:id/ban — заблокировать обычного игрока навсегда или на days дней.
+ * Игрок сразу теряет все входы и не может войти, пока бан действует. Повторный бан меняет срок и причину.
+ */
+adminRouter.post('/users/:id/ban', async (req, res) => {
+  const { userId: adminId } = auth(res);
+  const userId = userIdParam(req.params.id);
+  const body = parse(banSchema, req.body);
+  if (userId === adminId) throw new HttpError(409, 'own_ban', 'Себя заблокировать нельзя');
+
+  await withTransaction(async (db) => {
+    const { rows } = await db.query<{ role: string }>(`SELECT role FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+    const target = rows[0];
+    if (!target) throw new HttpError(404, 'user_not_found', 'Игрок не найден');
+    if (target.role !== 'user') {
+      throw new HttpError(
+        403,
+        'target_not_player',
+        'Заблокировать можно только обычного игрока — сначала снимите права администратора',
+      );
+    }
+    const { rows: banned } = await db.query<{ banned_until: Date | null }>(
+      `UPDATE users
+          SET banned_at = now(),
+              banned_until = CASE WHEN $2::int IS NULL THEN NULL ELSE now() + make_interval(days => $2::int) END,
+              ban_reason = $3
+        WHERE id = $1
+        RETURNING banned_until`,
+      [userId, body.days ?? null, body.reason ?? null],
+    );
+    await db.query(`DELETE FROM sessions WHERE user_id = $1`, [userId]);
+    await db.query(
+      `INSERT INTO admin_actions (admin_id, target_user_id, action, reason, details)
+       VALUES ($1, $2, 'ban', $3, $4::jsonb)`,
+      [adminId, userId, body.reason ?? null, JSON.stringify({ until: iso(banned[0]!.banned_until), days: body.days ?? null })],
+    );
+  });
+
+  res.json({ user: await loadUserDetail(pool, userId) });
+});
+
+/** POST /api/admin/users/:id/unban — снять бан (в том числе уже истёкший временный). */
+adminRouter.post('/users/:id/unban', async (req, res) => {
+  const { userId: adminId } = auth(res);
+  const userId = userIdParam(req.params.id);
+  const body = parse(unbanSchema, req.body);
+
+  await withTransaction(async (db) => {
+    const { rows } = await db.query<{ banned_at: Date | null; banned_until: Date | null }>(
+      `SELECT banned_at, banned_until FROM users WHERE id = $1 FOR UPDATE`,
+      [userId],
+    );
+    const target = rows[0];
+    if (!target) throw new HttpError(404, 'user_not_found', 'Игрок не найден');
+    if (!target.banned_at) throw new HttpError(409, 'not_banned', 'Игрок не заблокирован');
+    await db.query(`UPDATE users SET banned_at = NULL, banned_until = NULL, ban_reason = NULL WHERE id = $1`, [userId]);
+    await db.query(
+      `INSERT INTO admin_actions (admin_id, target_user_id, action, reason, details)
+       VALUES ($1, $2, 'unban', $3, $4::jsonb)`,
+      [adminId, userId, body.reason ?? null, JSON.stringify({ bannedAt: iso(target.banned_at), until: iso(target.banned_until) })],
+    );
+  });
+
+  res.json({ user: await loadUserDetail(pool, userId) });
+});
+
+/**
+ * PATCH /api/admin/users/:id/role — выдать или снять права администратора.
+ * Нельзя менять свою роль и снимать права с главного администратора (403 main_admin_protected).
+ */
 adminRouter.patch('/users/:id/role', async (req, res) => {
   const { userId: adminId } = auth(res);
   const userId = userIdParam(req.params.id);
@@ -514,10 +666,19 @@ adminRouter.patch('/users/:id/role', async (req, res) => {
   }
 
   const changed = await withTransaction(async (db) => {
-    const { rows } = await db.query<{ role: string }>(`SELECT role FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+    const { rows } = await db.query<{ role: string; is_main_admin: boolean; banned: boolean }>(
+      `SELECT role, is_main_admin, ${banActive()} AS banned FROM users WHERE id = $1 FOR UPDATE`,
+      [userId],
+    );
     const current = rows[0];
     if (!current) throw new HttpError(404, 'user_not_found', 'Игрок не найден');
+    if (current.is_main_admin && body.role !== 'admin') {
+      throw new HttpError(403, 'main_admin_protected', 'Это главный администратор — снять с него права нельзя');
+    }
     if (current.role === body.role) return false;
+    if (body.role === 'admin' && current.banned) {
+      throw new HttpError(409, 'user_banned', 'Игрок заблокирован — сначала снимите бан');
+    }
     await db.query(`UPDATE users SET role = $2 WHERE id = $1`, [userId, body.role]);
     await db.query(
       `INSERT INTO admin_actions (admin_id, target_user_id, action, reason, details)

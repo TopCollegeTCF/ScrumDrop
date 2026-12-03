@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=neon-topup"><link rel="stylesheet" href="casino.css?v=7"><link rel="stylesheet" href="poker.css?v=poker-9"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=1"><link rel="stylesheet" href="skins.css?v=6"><link rel="stylesheet" href="mine.css?v=depth-chest"><link rel="stylesheet" href="flight.css?v=game-help"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Главная</title><link rel="stylesheet" href="cases.css?v=neon-topup-history"><link rel="stylesheet" href="casino.css?v=8"><link rel="stylesheet" href="poker.css?v=poker-10"><link rel="stylesheet" href="rocket.css?v=5"><link rel="stylesheet" href="admin.css?v=4"><link rel="stylesheet" href="skins.css?v=6"><link rel="stylesheet" href="mine.css?v=depth-chest"><link rel="stylesheet" href="flight.css?v=game-help"></head>
 <body>
 <svg class="site-icons" width="0" height="0" aria-hidden="true" focusable="false">
     <symbol id="icon-lightning" viewBox="0 0 24 24">
@@ -221,8 +221,8 @@
     </article>
     <aside class="casino-side">
       <article class="casino-panel casino-history" aria-labelledby="slots-history-title">
-        <h2 id="slots-history-title">Последние вращения</h2>
-        <p class="casino-empty" data-empty>Здесь появятся сыгранные раунды.</p><ul data-history></ul>
+        <div class="casino-history-head"><h2 id="slots-history-title">Последние вращения</h2><button class="casino-history-toggle" id="slots-history-toggle" type="button" role="switch" aria-checked="true" aria-controls="slots-history-body" aria-labelledby="slots-history-title"><span aria-hidden="true">Вкл</span></button></div>
+        <div id="slots-history-body"><p class="casino-empty" data-empty>Здесь появятся сыгранные раунды.</p><ul data-history></ul></div>
       </article>
     </aside>
     <aside class="casino-panel casino-rules slots-paytable-panel" aria-labelledby="slots-rules-title">
@@ -310,10 +310,10 @@
 <aside class="profile-rail">
 <div class="account-card portrait"><img id="avatar" src="cases/5.jpg" alt=""><div><small>Профиль игрока</small><h2 id="player"></h2></div></div>
 <nav class="account-card profile-nav" aria-label="Разделы личного кабинета">
-<a href="#account">Обзор</a><a href="#account/inventory">Инвентарь</a><a href="#account/history">История кейсов</a><a href="#account/games">История игр</a><a href="#account/settings">Настройки</a></nav></aside>
+<a href="#account">Обзор</a><a href="#account/inventory">Инвентарь</a><a href="#account/history">История кейсов</a><a href="#account/games">История игр</a><a href="#account/top-ups">Пополнения</a><a href="#account/settings">Настройки</a></nav></aside>
 <div class="profile-main">
 <section class="account-card" id="overview"><h1 id="account-title" tabindex="-1">Личный <span class="matrix">кабинет</span></h1>
-<dl class="metrics"><div><dt>Баланс</dt><dd><span id="coins"></span> <small id="coins-unit">монет</small></dd><button id="top-up" class="top-up" type="button">Пополнить</button></div><div><dt>Открыто кейсов</dt><dd id="opened"></dd></div><div><dt>Видов предметов</dt><dd id="unique"></dd></div></dl></section>
+<dl class="metrics"><div><dt>Баланс</dt><dd><span id="coins"></span> <small id="coins-unit">монет</small></dd><button id="top-up" class="top-up" type="button">Пополнить</button><a class="top-up-history-link" href="#account/top-ups">История пополнений</a></div><div><dt>Открыто кейсов</dt><dd id="opened"></dd></div><div><dt>Видов предметов</dt><dd id="unique"></dd></div></dl></section>
 <section class="account-card" id="inventory-panel">
   <div class="inventory-heading"><h2>Инвентарь</h2><button type="button" class="skin-card-action" id="inventory-sell-all" hidden>Продать все предметы</button></div>
   <p id="inventory-status" class="skin-status" role="status"></p><div id="bag" class="skin-grid"></div>
@@ -328,6 +328,15 @@
     <tbody id="game-history-rows"></tbody>
   </table>
 </section>
+<section class="account-card game-history top-up-history" id="top-ups-panel" hidden>
+  <h2>История пополнений</h2>
+  <p id="top-ups-status" role="status">Загружаем пополнения…</p>
+  <table id="top-ups-table" hidden>
+    <caption class="visually-hidden">Пополнения баланса, новые сверху. Суммы в виртуальных монетах.</caption>
+    <thead><tr><th scope="col">Пополнение</th><th scope="col">Баланс после</th><th scope="col">Сумма</th></tr></thead>
+    <tbody id="top-ups-rows"></tbody>
+  </table>
+</section>
 <section class="account-card" id="settings-panel" hidden><h2>Настройки профиля</h2><form id="name-form"><label for="nickname">Имя игрока</label><div><input id="nickname" name="nickname" maxlength="24" required autocomplete="nickname"><button class="cta cta-green">Сохранить</button></div><span role="status" id="saved"></span></form><p>Имя, аватарка и коллекция хранятся в вашем аккаунте.</p><fieldset class="avatars"><legend>Аватарка</legend><div id="avatar-options"></div></fieldset>
 <div class="session-box"><p>Вы вошли как <b id="account-login"></b> · <span id="account-email"></span></p><button type="button" class="top-up" id="logout">Выйти из аккаунта</button></div></section></div>
 <aside class="account-card spotlight"><h2 id="feature-title">Кейс из каталога</h2><img id="feature-img" src="cases/0.jpg" alt=""><h3 id="feature-name">Орбита</h3><p id="feature-reward"></p><a class="cta cta-green" href="#catalog">Перейти к кейсам</a></aside></section>
@@ -335,7 +344,7 @@
 <div class="admin-head">
   <h1 id="admin-title" tabindex="-1"><span class="matrix">Админ</span>-панель</h1>
   <nav class="admin-tabs" aria-label="Разделы админ-панели">
-    <a href="#admin">Обзор</a><a href="#admin/users">Игроки</a><a href="#admin/transactions">Операции</a><a href="#admin/bets">Игры</a><a href="#admin/actions">Журнал</a>
+    <a href="#admin">Обзор</a><a href="#admin/users">Игроки</a><a href="#admin/transactions">Операции</a><a href="#admin/bets">Игры</a><a href="#admin/actions">Журнал</a><a href="#admin/backup" id="admin-backup-tab" hidden>Резервные копии</a>
   </nav>
 </div>
 <p class="admin-error" id="admin-error" role="alert" hidden></p>
@@ -356,6 +365,7 @@
   <form class="admin-filters" id="admin-users-filter" role="search">
     <label class="admin-search">Поиск<input type="search" name="q" maxlength="100" placeholder="Логин, почта, имя или id" autocomplete="off"></label>
     <label>Роль<select name="role"><option value="">Все</option><option value="user">Игроки</option><option value="admin">Администраторы</option></select></label>
+    <label>Статус<select name="status"><option value="">Все</option><option value="banned">Заблокированные</option><option value="active">Без бана</option></select></label>
     <label>Сортировка<select name="sort"><option value="created">Сначала новые</option><option value="balance">По балансу</option><option value="top_ups">По пополнениям</option><option value="last_login">По последнему входу</option></select></label>
     <button class="cta">Найти</button>
   </form>
@@ -376,7 +386,7 @@
       <p class="admin-user-meta" id="admin-user-meta"></p>
       <dl class="admin-facts" id="admin-user-facts"></dl>
       <p class="admin-warning" id="admin-user-ledger" hidden>Баланс не совпадает с суммой журнала операций — проверьте операции игрока.</p>
-      <div class="admin-role-box"><button type="button" class="top-up" id="admin-role-toggle"></button><span id="admin-role-status" role="status"></span></div>
+      <div class="admin-role-box"><button type="button" class="top-up" id="admin-role-toggle"></button><span id="admin-role-status" role="status"></span><p class="admin-main-note" id="admin-main-note" hidden>Главный администратор проекта — снять с него права нельзя.</p></div>
     </article>
     <article class="account-card admin-card admin-balance">
       <h2>Баланс</h2>
@@ -384,8 +394,8 @@
       <form id="admin-balance-form" novalidate>
         <label for="admin-amount">Сумма</label>
         <div class="casino-input"><input id="admin-amount" name="amount" type="number" min="1" step="1" inputmode="numeric" required><span>монет</span></div>
-        <label for="admin-reason">Причина</label>
-        <input id="admin-reason" name="reason" minlength="3" maxlength="200" required placeholder="Например: компенсация за сбой" autocomplete="off">
+        <label for="admin-reason">Причина <small>(необязательно)</small></label>
+        <input id="admin-reason" name="reason" maxlength="200" placeholder="Например: компенсация за сбой" autocomplete="off">
         <div class="admin-balance-actions">
           <button class="cta cta-green" name="direction" value="credit">Начислить</button>
           <button class="cta admin-debit" name="direction" value="debit">Списать</button>
@@ -394,7 +404,35 @@
       </form>
       <p class="admin-note" id="admin-balance-locked" hidden>Баланс администраторов не меняется: начислять и списывать монеты можно только обычным игрокам.</p>
     </article>
+    <article class="account-card admin-card admin-ban" id="admin-ban-card">
+      <h2>Бан</h2>
+      <p class="admin-ban-state" id="admin-ban-state" role="status"></p>
+      <form id="admin-ban-form" novalidate>
+        <label for="admin-ban-days">Срок</label>
+        <select id="admin-ban-days" name="days">
+          <option value="1">1 день</option>
+          <option value="3">3 дня</option>
+          <option value="7" selected>7 дней</option>
+          <option value="30">30 дней</option>
+          <option value="365">1 год</option>
+          <option value="">Навсегда</option>
+        </select>
+        <label for="admin-ban-reason">Причина <small>(необязательно, увидит игрок)</small></label>
+        <input id="admin-ban-reason" name="reason" maxlength="200" placeholder="Например: мультиаккаунт" autocomplete="off">
+        <div class="admin-balance-actions">
+          <button class="cta admin-debit" name="action" value="ban" id="admin-ban-submit">Заблокировать</button>
+          <button class="cta cta-green" name="action" value="unban" id="admin-unban-submit" hidden>Снять бан</button>
+        </div>
+        <p class="admin-form-status" id="admin-ban-status" role="status"></p>
+      </form>
+      <p class="admin-note" id="admin-ban-locked" hidden>Администратора заблокировать нельзя: сначала снимите с него права.</p>
+    </article>
   </div>
+  <article class="account-card admin-card" id="admin-user-inventory-card" hidden>
+    <h2>Инвентарь</h2>
+    <p class="admin-count" id="admin-user-inventory-summary"></p>
+    <div class="skin-grid admin-inventory" id="admin-user-inventory"></div>
+  </article>
   <article class="account-card admin-card" id="admin-user-transactions-card" hidden>
     <h2>Последние операции</h2>
     <div class="admin-scroll"><table class="admin-table">
@@ -455,6 +493,34 @@
     <tbody id="admin-actions-rows"></tbody>
   </table></div>
   <button type="button" class="top-up admin-more" id="admin-actions-more" hidden>Показать ещё</button>
+</div>
+
+<div class="admin-view" id="admin-backup" hidden>
+  <p class="admin-note">Резервная копия — вся база сайта одним файлом: игроки и их балансы, инвентарь, история игр и операций, журнал администраторов. Пароли хранятся только в виде хешей, а входы на сайт в копию не попадают. Раздел доступен только главному администратору. Храните файл надёжно: в нём данные всех игроков.</p>
+  <div class="admin-backup-grid">
+    <article class="account-card admin-card">
+      <h2>Скачать копию</h2>
+      <p class="admin-count" id="admin-backup-summary" role="status">Загружаем сведения о базе…</p>
+      <button type="button" class="cta cta-green" id="admin-backup-download">Скачать резервную копию</button>
+      <p class="admin-form-status" id="admin-backup-download-status" role="status"></p>
+    </article>
+    <article class="account-card admin-card admin-backup-restore">
+      <h2>Восстановить из копии</h2>
+      <p class="admin-note">Все текущие данные сайта будут <b>заменены</b> данными из файла. Копия должна быть сделана на этой же версии сайта. Перед восстановлением скачайте копию текущей базы. После восстановления все, включая вас, входят на сайт заново.</p>
+      <form id="admin-restore-form" novalidate>
+        <label for="admin-restore-file">Файл копии (.gz)</label>
+        <input type="file" id="admin-restore-file" name="file" accept=".gz,application/gzip">
+        <label for="admin-restore-confirm">Для подтверждения введите слово ВОССТАНОВИТЬ</label>
+        <input id="admin-restore-confirm" name="confirm" autocomplete="off" spellcheck="false">
+        <button class="cta admin-debit" id="admin-restore-submit">Восстановить базу</button>
+        <p class="admin-form-status" id="admin-restore-status" role="status"></p>
+      </form>
+    </article>
+  </div>
+  <details class="admin-backup-tables"><summary>Что входит в копию</summary><div class="admin-scroll"><table class="admin-table">
+    <thead><tr><th scope="col">Таблица</th><th scope="col">Строк</th></tr></thead>
+    <tbody id="admin-backup-rows"></tbody>
+  </table></div></details>
 </div>
 </section>
 </main>
@@ -521,15 +587,15 @@
 <div class="top-up-heading"><label for="top-up-amount">Сумма пополнения</label><span class="top-up-input"><input id="top-up-amount" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="100" aria-describedby="top-up-limits"> <span id="top-up-unit">монет</span></span></div>
 <input id="top-up-range" type="range" min="0" max="1000" step="1" value="333" aria-label="Сумма пополнения, ползунок" aria-valuetext="100 монет" aria-describedby="top-up-limits">
 <div class="top-up-limits" id="top-up-limits" aria-hidden="true"></div>
-<button type="submit" class="cta" id="top-up-submit">Пополнить</button>
+<button type="submit" class="cta cta-green" id="top-up-submit">Пополнить</button>
 </form>
 <p id="top-up-status" role="status"></p>
 </dialog>
-<script src="cases.js?v=game-picker-bulk-sell"></script>
-<script src="skins.js?v=8"></script>
+<script src="cases.js?v=top-up-history-bulk-sell"></script>
+<script src="skins.js?v=9"></script>
 <script src="guides.js?v=3"></script>
 <script src="stake.js?v=1"></script>
-<script src="poker.js?v=poker-10"></script>
-<script src="casino.js?v=8"></script>
+<script src="poker.js?v=poker-11"></script>
+<script src="casino.js?v=9"></script>
 <script src="rocket.js?v=6"></script>
-<script src="admin.js?v=3"></script><script type="module" src="mine.js?v=mine-balance"></script><script type="module" src="flight.js?v=game-picker"></script></body></html>
+<script src="admin.js?v=7"></script><script type="module" src="mine.js?v=mine-balance"></script><script type="module" src="flight.js?v=game-picker"></script></body></html>

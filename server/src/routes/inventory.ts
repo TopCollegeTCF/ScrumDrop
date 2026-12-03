@@ -11,7 +11,7 @@ import { toOpening } from './cases.ts';
 // Монтируется в корень /api: вход проверяет auth(res) в каждом обработчике.
 export const inventoryRouter = Router();
 
-interface InventoryRow extends SkinRow {
+export interface InventoryRow extends SkinRow {
   id: number;
   upgrade_level: number;
   acquired_at: Date;
@@ -20,7 +20,7 @@ interface InventoryRow extends SkinRow {
   case_name: string | null;
 }
 
-const INVENTORY_SELECT = `
+export const INVENTORY_SELECT = `
   SELECT ii.id, ii.upgrade_level, ii.acquired_at, ii.upgraded_at,
          ${skinFields},
          c.code AS case_code, c.name AS case_name
@@ -30,7 +30,7 @@ const INVENTORY_SELECT = `
     LEFT JOIN case_openings o ON o.id = ii.opening_id
     LEFT JOIN cases c ON c.id = o.case_id`;
 
-function toInventoryItem(row: InventoryRow) {
+export function toInventoryItem(row: InventoryRow) {
   return {
     id: row.id,
     item: skinView(row),

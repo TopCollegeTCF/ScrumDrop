@@ -60,6 +60,7 @@ server/src/
   app.ts            Express: заголовки безопасности, /api, статика frontend/
   config.ts         настройки из окружения и server/.env
   admins.ts         администраторы без консоли: секреты ADMIN_USERNAME/ADMIN_PASSWORD, ADMIN_USERS, admins.txt
+  backup.ts         резервная копия базы: выгрузка и восстановление без pg_dump
   db.ts             пул PostgreSQL и withTransaction
   redis.ts          необязательный Redis: кэш каталога и счётчики rate limit
   migrate.ts        применение db/migrations/*.sql и db/seed.sql
@@ -72,6 +73,7 @@ server/src/
     inventory.ts    коллекция, Апгрейдер, история
     wallet.ts       баланс, журнал, демо-пополнение
     admin.ts        админ-панель: /api/admin
+    backup.ts       резервные копии: /api/admin/backup (только главный администратор)
   scripts/
     admin.ts        npm run admin — создание и назначение администраторов
     poker.ts        покер: /api/poker
@@ -109,7 +111,7 @@ server/src/
 |---|---|---|---|
 | GET | `/api/auth/session` | — | `{ user }` или `{ user: null }` для гостя |
 | POST | `/api/auth/register` | `{ username, email, password }` | `201 { user }` + cookie; новому игроку 100 монет |
-| POST | `/api/auth/login` | `{ login, password }` (логин или почта) | `{ user }` + cookie |
+| POST | `/api/auth/login` | `{ login, password }` (логин или почта) | `{ user }` + cookie; заблокированному — `403 account_banned` (срок и причина в `details`) |
 | POST | `/api/auth/logout` | — | `204` |
 | GET 🔒 | `/api/me` | — | `{ user }` |
 | PATCH 🔒 | `/api/me` | `{ displayName?, avatar? }` (avatar — код кейса) | `{ user }` |
@@ -159,6 +161,7 @@ server/src/
 |---|---|---|---|
 | GET 🔒 | `/api/wallet` | — | `{ balance, topUp: { enabled, max, presets }, transactions }`; у операций `caseName` или `gameName` |
 | POST 🔒 | `/api/wallet/top-up` | `{ amount, requestId }` | `201 { balance, transaction, repeated }` |
+| GET 🔒 | `/api/wallet/top-ups` | — | `{ items: [{ id, source: top_up\|admin, amount, balanceAfter, createdAt }] }` — история пополнений и начислений администратора, новые сверху |
 
 Пополнение — **демо**: начисляет виртуальные монеты без карты и платежей. Включается `DEMO_TOP_UP=true` (по умолчанию включено везде, кроме `NODE_ENV=production`), сумма за раз — до `TOP_UP_MAX`. Когда появится настоящий платёжный провайдер, начисление нужно перенести в обработчик его подтверждения (webhook), а этот метод выключить.
 
@@ -235,6 +238,7 @@ npm run admin -- create admin admin@scrumdrop.local          # пароль сг
 npm run admin -- create admin admin@scrumdrop.local --password "свой-пароль"
 npm run admin -- promote alice                               # сделать администратором существующего игрока
 npm run admin -- demote alice
+npm run admin -- main bob                                     # передать статус главного администратора
 npm run admin -- list
 ```
 
@@ -246,20 +250,44 @@ npm run admin -- list
 
 Каждая выдача прав записывается в журнал администраторов, а итог — в лог сервера (пароль в лог не попадает). Через файл и `ADMIN_USERS` права получают только аккаунты, существовавшие в момент применения, — иначе незанятый логин из списка мог бы занять кто угодно. Порядок для них: зарегистрироваться → загрузить файл или задать секрет. Снять права у аккаунта из этих списков можно, только убрав его оттуда: иначе при следующем применении он снова станет администратором. То же с `ADMIN_USERNAME`: пока секреты заданы, этот аккаунт остаётся администратором с паролем из секрета.
 
+**Главный администратор** (`users.is_main_admin`, миграция 015) — первый администратор проекта: аккаунт из секретов `ADMIN_USERNAME`, созданный при первом запуске, а если секретов нет — первый, кто получил права через `ADMIN_USERS`, `admins.txt` или `npm run admin`. Он всегда один. Снять с него права нельзя: админ-панель отвечает `403 main_admin_protected`, команда `demote` отказывает, а ограничение `users_main_admin_is_admin` не даст сделать это и прямым запросом к базе. Передать статус другому администратору — только из консоли: `npm run admin -- main <логин или почта>` (прежний главный остаётся обычным администратором). Для уже работающего сайта миграция назначает главным аккаунт, созданный из секретов `ADMIN_USERNAME`, а если такого нет — администратора с наименьшим id.
+
 Все методы ниже требуют роли `admin`: гость получает `401`, обычный игрок — `403 admin_only`. Роль проверяется по базе на каждый запрос, поэтому снятие прав действует сразу. Ленты отдают `{ items, hasMore }`; параметры `limit` (1…200, по умолчанию 50) и `offset`.
 
 | Метод | Путь | Тело / параметры | Ответ |
 |---|---|---|---|
 | GET 🛡 | `/api/admin/stats` | — | `{ users, topUps, signupBonusSum, adminAdjust, cases, games: [{ code, name, bets, players, staked, paidOut, pending }] }` |
-| GET 🛡 | `/api/admin/users` | `?q=&role=user\|admin&sort=created\|balance\|top_ups\|last_login` | `{ total, users: [{ id, username, email, displayName, role, balance, topUpSum, bets, openings, createdAt, lastLoginAt }] }` |
-| GET 🛡 | `/api/admin/users/:id` | — | `{ user: { …, stats, activeSessions, ledgerOk }, transactions, bets, actions }` |
+| GET 🛡 | `/api/admin/users` | `?q=&role=user\|admin&status=banned\|active&sort=created\|balance\|top_ups\|last_login` | `{ total, users: [{ id, username, email, displayName, role, isMainAdmin, banned, balance, topUpSum, bets, openings, createdAt, lastLoginAt }] }` |
+| GET 🛡 | `/api/admin/users/:id` | — | `{ user: { …, ban, stats, activeSessions, ledgerOk }, transactions, bets, actions, inventory: { items, count, value } }` |
 | POST 🛡 | `/api/admin/users/:id/balance` | `{ amount, reason, requestId }` — `amount > 0` начислить, `< 0` списать | `201 { balance, transaction, repeated: false }` |
 | PATCH 🛡 | `/api/admin/users/:id/role` | `{ role: "user" \| "admin", reason? }` | `{ changed, user }` |
+| POST 🛡 | `/api/admin/users/:id/ban` | `{ days?: 1…3650 \| null, reason? }` — без `days` или `null` — навсегда | `{ user }` |
+| POST 🛡 | `/api/admin/users/:id/unban` | `{ reason? }` | `{ user }` |
 | GET 🛡 | `/api/admin/transactions` | `?type=top_up\|admin_adjust\|…&userId=` | `{ items: [{ id, user, type, amount, balanceAfter, caseName, game, admin }], hasMore }` |
 | GET 🛡 | `/api/admin/bets` | `?game=&status=pending\|won\|lost\|void&userId=` | `{ items: [{ id, user, game, amount, payout, status, createdAt }], hasMore }` |
 | GET 🛡 | `/api/admin/actions` | `?userId=` | `{ items: [{ id, action, amount, reason, details, admin, target, createdAt }], hasMore }` |
 
-Изменение баланса: только обычным игрокам (`403 target_not_player` для администраторов, в том числе себе); причина обязательна (3–200 символов) и попадает в журнал; за раз — не больше `ADMIN_ADJUST_MAX` монет (по умолчанию 100 000); баланс не уходит в минус (`409 balance_would_be_negative`, в `details.balance` текущий баланс). Повтор того же `requestId` возвращает `200` и `repeated: true` без второй операции, тот же `requestId` с другой суммой — `409 request_id_reused`. Свою роль изменить нельзя (`409 own_role`).
+Изменение баланса: только обычным игрокам (`403 target_not_player` для администраторов, в том числе себе); причина необязательна (до 200 символов; пустая — `NULL` в журнале); начислить за раз можно не больше `ADMIN_ADJUST_MAX` монет (по умолчанию 100 000), списать — любую сумму: если она больше баланса, списывается весь баланс до нуля (в ответе `transaction.amount` — фактически списано, `requested` — запрошено), при нулевом балансе — `409 balance_empty`. Повтор того же `requestId` возвращает `200` и `repeated: true` без второй операции, тот же `requestId` с другой суммой — `409 request_id_reused`. Свою роль изменить нельзя (`409 own_role`), снять права с главного администратора — тоже (`403 main_admin_protected`). Заблокированного игрока нельзя сделать администратором (`409 user_banned`). В карточке и списке игроков у главного администратора `isMainAdmin: true`.
+
+**Бан** (миграция 016): только обычным игрокам (`403 target_not_player` — сначала снимите права администратора; себя — `409 own_ban`), на 1–3650 дней или навсегда, причина необязательна (до 200 символов) — её увидит игрок при входе. Все сессии игрока удаляются сразу; пока бан действует, вход отвечает `403 account_banned` (о бане сообщается только после верного пароля), а старые cookie не работают. Временный бан заканчивается сам; `unban` снимает и действующий, и истёкший. Бан и разбан пишутся в журнал администраторов (`ban` / `unban`). Главного администратора база заблокировать не даст (ограничение `users_main_admin_not_banned`).
+
+**Инвентарь** игрока виден в его карточке: последние 500 предметов (новые сверху), `count` и `value` (суммарная цена) — по всему инвентарю.
+
+### Резервные копии базы (только главный администратор)
+
+| Метод | Путь | Тело | Ответ |
+|---|---|---|---|
+| GET 👑 | `/api/admin/backup` | — | `{ tables: [{ name, rows }], databaseBytes, migrations, maxUploadMb }` |
+| GET 👑 | `/api/admin/backup/download` | — | файл `scrumdrop-backup-ГГГГ-ММ-ДД-ЧЧММ.gz` |
+| POST 👑 | `/api/admin/backup/restore?confirm=restore` | файл копии (gzip или текст), `Content-Type: application/octet-stream` | `{ restored: true, createdAt, tables }` |
+
+👑 — только главный администратор, остальным `403 main_admin_only`. В админ-панели это раздел «Резервные копии» (`#admin/backup`), другим администраторам он не виден.
+
+Копию делает сам сервер, без `pg_dump` (`src/backup.ts`): все таблицы схемы `public` в порядке внешних ключей, по строке JSON на запись (`row_to_json` → `jsonb_populate_recordset`, поэтому типы сохраняются точно), в одной транзакции `REPEATABLE READ` — копия согласована, даже если на сайте в это время играют. Таблица `sessions` не выгружается, `schema_migrations` — только списком в заголовке.
+
+Восстановление идёт одной транзакцией: проверка файла и версии схемы → очистка всех таблиц → загрузка строк → сверка числа строк с заголовком → сдвиг счётчиков id. Любая ошибка — откат, данные остаются прежними (`400 backup_invalid`: не тот файл, файл оборван или повреждён; `409 backup_version_mismatch`: копия с другим набором миграций — восстанавливайте на той же версии сайта). После успешного восстановления все входы закрыты, кэш каталога сброшен; перезапуск не нужен. Размер загружаемого файла — до `BACKUP_MAX_MB` (по умолчанию 200 МБ).
+
+Перенос на другой сервер: скачать копию → развернуть ту же версию проекта на новом сервере → войти главным администратором (секреты `ADMIN_USERNAME`…) → «Восстановить из копии». После восстановления главным будет тот, кто был главным в копии.
 
 ### Служебное
 

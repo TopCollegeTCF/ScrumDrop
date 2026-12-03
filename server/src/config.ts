@@ -64,6 +64,8 @@ export const config = {
   // Сколько монет администратор может начислить или списать за одну операцию.
   adminAdjustMax: int('ADMIN_ADJUST_MAX', 100_000, 1, 1_000_000_000),
   maxUpgradeLevel: 1,
+  // Наибольший размер файла резервной копии, который главный администратор может загрузить на сайте.
+  backupMaxMb: int('BACKUP_MAX_MB', 200, 1, 2048),
 
   corsOrigins: str('CORS_ORIGINS', '')
     .split(',')

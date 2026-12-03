@@ -15,6 +15,12 @@
 // занять кто угодно. Порядок для них: зарегистрироваться на сайте → задать ADMIN_USERS или загрузить admins.txt.
 // По той же причине ADMIN_USERNAME не делает администратором обычного игрока, который уже занял
 // этот логин или почту, — сервер только пишет об этом в лог.
+//
+// Главный администратор — самый первый администратор проекта: на хостинге это аккаунт из секретов
+// ADMIN_USERNAME/ADMIN_PASSWORD, созданный при первом запуске (если секретов нет — первый, кто
+// получил права через ADMIN_USERS, admins.txt или консоль). Другие администраторы не могут снять
+// с него права (users.is_main_admin, миграция 015). Передать статус можно только из консоли:
+// npm run admin -- main <логин или почта>.
 
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -44,6 +50,25 @@ export function parseAdminList(text: string): string[] {
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
   return [...new Set(items)];
+}
+
+// pg_advisory_xact_lock: назначение и передача главного администратора не идут одновременно.
+export const MAIN_ADMIN_LOCK = 7_240_010;
+
+/**
+ * Делает администратора userId главным, если главного ещё нет. Отдельная транзакция —
+ * вызывать после того, как выдача прав сохранена. Возвращает true, если назначен сейчас.
+ */
+export async function claimMainAdmin(userId: number): Promise<boolean> {
+  return withTransaction(async (db) => {
+    await db.query('SELECT pg_advisory_xact_lock($1)', [MAIN_ADMIN_LOCK]);
+    const { rowCount } = await db.query(
+      `UPDATE users SET is_main_admin = TRUE
+        WHERE id = $1 AND role = 'admin' AND NOT EXISTS (SELECT 1 FROM users WHERE is_main_admin)`,
+      [userId],
+    );
+    return (rowCount ?? 0) > 0;
+  });
 }
 
 /**
@@ -78,6 +103,10 @@ export async function grantConfiguredAdmins(
       [user.id, reason],
     );
   }
+
+  // Первый в истории администратор становится главным (если главного ещё нет).
+  const [first] = [...granted].sort((a, b) => a.id - b.id);
+  if (first) await claimMainAdmin(first.id);
 
   const grantedNames = new Set(granted.map((u) => u.username));
   const matched = new Set(found.flatMap((u) => [u.username.toLowerCase(), u.email.toLowerCase()]));
@@ -213,6 +242,7 @@ export function parseSecretAdmin(values: { username: string; email: string; pass
  */
 export async function ensureSecretAdmin(secret: SecretAdmin): Promise<SecretAdminResult> {
   for (let attempt = 0; ; attempt++) {
+    let adminId = null as number | null; // присваивается внутри транзакции
     const result = await withTransaction(async (db) => {
       const { rows } = await db.query<{ id: number; username: string; role: string; password_hash: string }>(
         `SELECT id, username, role, password_hash FROM users
@@ -226,6 +256,7 @@ export async function ensureSecretAdmin(secret: SecretAdmin): Promise<SecretAdmi
       const existing = rows[0];
       if (existing) {
         if (existing.role !== 'admin') return { status: 'taken', username: existing.username } as const;
+        adminId = existing.id;
         if (await bcrypt.compare(secret.password, existing.password_hash)) {
           return { status: 'exists', username: existing.username, passwordUpdated: false } as const;
         }
@@ -247,6 +278,7 @@ export async function ensureSecretAdmin(secret: SecretAdmin): Promise<SecretAdmi
       );
       const user = created[0];
       if (!user) return null;
+      adminId = user.id;
       await db.query(
         `INSERT INTO admin_actions (admin_id, target_user_id, action, reason, details)
          VALUES (NULL, $1, 'role_change', $2, '{"from": null, "to": "admin", "created": true}'::jsonb)`,
@@ -254,6 +286,8 @@ export async function ensureSecretAdmin(secret: SecretAdmin): Promise<SecretAdmi
       );
       return { status: 'created', username: user.username } as const;
     });
+    // Администратор из секретов, созданный при первом запуске, — главный: снять его права нельзя.
+    if (result && adminId !== null) await claimMainAdmin(adminId);
     if (result) return result;
     if (attempt >= 2) throw new Error('аккаунт одновременно создаётся в другом месте, попробуйте перезапустить сервер');
   }
@@ -293,4 +327,6 @@ export async function applySecretAdminSetting(log: (line: string) => void = cons
     return;
   }
   log(describeSecretAdmin(await ensureSecretAdmin(secret)));
+  const { rows } = await pool.query<{ username: string }>(`SELECT username FROM users WHERE is_main_admin`);
+  if (rows[0]) log(`Главный администратор: ${rows[0].username} — другие администраторы не могут снять с него права.`);
 }

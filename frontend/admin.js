@@ -42,6 +42,7 @@
     transactions: 'Операции',
     bets: 'Игры',
     actions: 'Журнал администраторов',
+    backup: 'Резервные копии',
   };
 
   // -------------------------------------------------------------------------
@@ -113,8 +114,11 @@
 
   function actionText(a) {
     if (a.action === 'balance_adjust') return 'Баланс ' + signed(a.amount);
+    if (a.action === 'ban') return 'Бан ' + (a.details?.until ? 'до ' + date(a.details.until) : 'навсегда');
+    if (a.action === 'unban') return 'Бан снят';
     if (a.action === 'role_change') {
       if (a.details?.created) return 'Создан администратор';
+      if (a.details?.mainAdmin) return 'Назначен главным администратором';
       return 'Роль: ' + (ROLE_LABELS[a.details?.from] || a.details?.from) + ' → ' + (ROLE_LABELS[a.details?.to] || a.details?.to);
     }
     return a.action;
@@ -200,7 +204,10 @@
       const name = el('div', { className: 'admin-player' },
         userLink({ id: u.id, username: u.displayName }),
         el('small', {}, '@' + u.username + ' · id ' + u.id),
-        u.role === 'admin' ? el('span', { className: 'admin-role', dataset: { role: 'admin' } }, 'админ') : null);
+        u.role === 'admin'
+          ? el('span', { className: 'admin-role', dataset: { role: u.isMainAdmin ? 'main' : 'admin' } }, u.isMainAdmin ? 'главный админ' : 'админ')
+          : null,
+        u.banned ? el('span', { className: 'admin-role', dataset: { role: 'banned' } }, 'бан') : null);
       return row(name, u.email, num(u.balance), num(u.topUpSum), num(u.bets), num(u.openings), date(u.createdAt), date(u.lastLoginAt));
     },
   });
@@ -296,8 +303,8 @@
     const self = app.user?.id === u.id;
     get('admin-user-name').textContent = u.displayName;
     const role = get('admin-user-role');
-    role.textContent = u.role === 'admin' ? 'администратор' : 'игрок';
-    role.dataset.role = u.role;
+    role.textContent = u.isMainAdmin ? 'главный администратор' : u.role === 'admin' ? 'администратор' : u.ban?.active ? 'заблокирован' : 'игрок';
+    role.dataset.role = u.isMainAdmin ? 'main' : u.ban?.active ? 'banned' : u.role;
     get('admin-user-meta').textContent = '@' + u.username + ' · ' + u.email + ' · id ' + u.id + (self ? ' · это вы' : '');
     document.title = 'ScrumDrop — ' + u.displayName + ' · Админ-панель';
 
@@ -317,7 +324,9 @@
     get('admin-user-ledger').hidden = u.ledgerOk;
 
     const toggle = get('admin-role-toggle');
-    toggle.hidden = self;
+    // С главного администратора права снять нельзя — сервер всё равно откажет (403 main_admin_protected).
+    toggle.hidden = self || Boolean(u.isMainAdmin);
+    get('admin-main-note').hidden = !u.isMainAdmin;
     toggle.textContent = u.role === 'admin' ? 'Снять права администратора' : 'Сделать администратором';
 
     get('admin-user-balance').textContent = num(u.balance);
@@ -325,6 +334,8 @@
     const player = u.role === 'user';
     get('admin-balance-form').hidden = !player;
     get('admin-balance-locked').hidden = player;
+    renderBan(u);
+    renderInventory(data.inventory);
 
     const fill = (id, list, render, empty) => {
       const tbody = get(id);
@@ -339,8 +350,83 @@
     get('admin-user-bets-all').href = '#admin/bets?user=' + u.id;
     get('admin-user-bets-all').hidden = !data.bets.hasMore;
 
-    for (const id of ['admin-user-body', 'admin-user-transactions-card', 'admin-user-bets-card', 'admin-user-actions-card']) get(id).hidden = false;
+    for (const id of ['admin-user-body', 'admin-user-inventory-card', 'admin-user-transactions-card', 'admin-user-bets-card', 'admin-user-actions-card']) get(id).hidden = false;
   }
+
+  // -------------------------------------------------------------------------
+  // Бан: только обычным игрокам; срок в днях или навсегда, причина необязательна.
+  // -------------------------------------------------------------------------
+  function banText(ban) {
+    if (!ban) return 'Игрок не заблокирован.';
+    const term = ban.until ? 'до ' + date(ban.until) : 'навсегда';
+    const reason = ban.reason ? ' Причина: ' + ban.reason + '.' : ' Причина не указана.';
+    if (!ban.active) return 'Срок бана истёк ' + date(ban.until) + '.' + reason;
+    return 'Заблокирован ' + term + ' (с ' + date(ban.at) + ').' + reason;
+  }
+
+  function renderBan(u) {
+    const player = u.role === 'user';
+    const active = Boolean(u.ban?.active);
+    get('admin-ban-state').textContent = banText(u.ban);
+    get('admin-ban-state').dataset.banned = active ? 'true' : 'false';
+    get('admin-ban-form').hidden = !player;
+    get('admin-ban-locked').hidden = player;
+    get('admin-ban-submit').textContent = active ? 'Изменить срок бана' : 'Заблокировать';
+    // «Снять бан» — и для истёкшего бана: так запись о нём пропадёт из карточки.
+    get('admin-unban-submit').hidden = !u.ban;
+  }
+
+  function renderInventory(inventory) {
+    const box = get('admin-user-inventory');
+    const cards = inventory.items.map(row => {
+      const card = window.ScrumDropSkins?.inventoryCard(row) ?? el('article', { className: 'skin-card' }, row.item.name);
+      const origin = row.case ? 'из кейса «' + row.case.name + '»' : 'апгрейд или покупка';
+      card.append(el('small', { className: 'admin-inventory-meta' }, 'Получен ' + date(row.acquiredAt) + ' · ' + origin + ' · id ' + row.id));
+      return card;
+    });
+    if (!cards.length) box.replaceChildren(el('p', { className: 'admin-note' }, 'Инвентарь пуст.'));
+    else box.replaceChildren(...cards);
+    const shown = inventory.items.length < inventory.count ? ' · показаны последние ' + num(inventory.items.length) : '';
+    get('admin-user-inventory-summary').textContent = inventory.count
+      ? num(inventory.count) + ' ' + plural(inventory.count, 'предмет', 'предмета', 'предметов') + ' на ' + app.coins(inventory.value) + shown
+      : '';
+  }
+
+  get('admin-ban-form').onsubmit = async event => {
+    event.preventDefault();
+    const user = currentUser;
+    if (!user) return;
+    const form = event.target;
+    const status = get('admin-ban-status');
+    const unban = event.submitter?.value === 'unban';
+    const reason = get('admin-ban-reason').value.trim();
+    const days = get('admin-ban-days').value;
+    const question = unban
+      ? 'Снять бан с ' + user.username + '?'
+      : 'Заблокировать ' + user.username + (days ? ' на ' + days + ' ' + plural(Number(days), 'день', 'дня', 'дней') : ' навсегда') +
+        '? Игрок сразу выйдет из аккаунта и не сможет войти, пока бан действует.';
+    if (!confirm(question)) return;
+
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
+    status.dataset.state = '';
+    status.textContent = unban ? 'Снимаем бан…' : 'Блокируем…';
+    try {
+      const body = unban ? { reason: reason || null } : { reason: reason || null, days: days ? Number(days) : null };
+      const data = await app.api('/admin/users/' + user.id + (unban ? '/unban' : '/ban'), { method: 'POST', body });
+      form.reset();
+      status.dataset.state = 'ok';
+      status.textContent = unban ? 'Бан снят.' : 'Игрок заблокирован.';
+      currentUser = data.user;
+      renderBan(data.user);
+      await openUser(user.id, { keepStatus: true });
+    } catch (error) {
+      status.dataset.state = 'error';
+      status.textContent = error.message;
+    } finally {
+      buttons.forEach(b => { b.disabled = false; });
+    }
+  };
 
   async function openUser(id, { keepStatus = false } = {}) {
     const request = ++userRequest;
@@ -350,7 +436,9 @@
       get('admin-balance-form').reset();
       get('admin-balance-status').textContent = '';
       get('admin-role-status').textContent = '';
-      for (const box of ['admin-user-body', 'admin-user-transactions-card', 'admin-user-bets-card', 'admin-user-actions-card']) get(box).hidden = true;
+      get('admin-ban-form').reset();
+      get('admin-ban-status').textContent = '';
+      for (const box of ['admin-user-body', 'admin-user-inventory-card', 'admin-user-transactions-card', 'admin-user-bets-card', 'admin-user-actions-card']) get(box).hidden = true;
       get('admin-user-status').textContent = 'Загружаем игрока…';
     }
     try {
@@ -382,15 +470,10 @@
       amountInput.focus();
       return;
     }
-    if (reason.length < 3) {
-      status.textContent = 'Укажите причину — от 3 символов. Она попадёт в журнал.';
-      reasonInput.focus();
-      return;
-    }
     const debit = event.submitter?.value === 'debit';
     const amount = debit ? -value : value;
-    if (debit && value > user.balance) {
-      status.textContent = 'Нельзя списать больше, чем есть на балансе (' + num(user.balance) + ').';
+    if (debit && user.balance <= 0) {
+      status.textContent = 'На балансе игрока 0 монет — списывать нечего.';
       return;
     }
     if (!pendingAdjust || pendingAdjust.userId !== user.id || pendingAdjust.amount !== amount) {
@@ -404,12 +487,16 @@
     try {
       const data = await app.api('/admin/users/' + user.id + '/balance', {
         method: 'POST',
-        body: { amount, reason, requestId: pendingAdjust.requestId },
+        // Пустая причина уходит как null — в журнале будет NULL.
+        body: { amount, reason: reason || null, requestId: pendingAdjust.requestId },
       });
       pendingAdjust = null;
       form.reset();
       status.dataset.state = 'ok';
-      status.textContent = (debit ? 'Списано ' : 'Начислено ') + app.coins(value) + '. Баланс игрока: ' + num(data.balance) + '.';
+      // Списание больше баланса сервер урезает до баланса — показываем, сколько списано на самом деле.
+      const done = Math.abs(data.transaction?.amount ?? amount);
+      status.textContent = (debit ? 'Списано ' : 'Начислено ') + app.coins(done)
+        + (debit && done < value ? ' — весь баланс игрока' : '') + '. Баланс игрока: ' + num(data.balance) + '.';
       await openUser(user.id, { keepStatus: true });
     } catch (error) {
       // Ответ сервера окончательный — следующая попытка будет новой операцией.
@@ -446,6 +533,141 @@
   };
 
   // -------------------------------------------------------------------------
+  // Резервные копии базы — только главный администратор (сервер проверяет сам: 403 main_admin_only).
+  // -------------------------------------------------------------------------
+  const TABLE_LABELS = {
+    users: 'Игроки', transactions: 'Операции', bets: 'Ставки', case_openings: 'Открытия кейсов',
+    inventory_items: 'Инвентарь', admin_actions: 'Журнал администраторов', poker_sessions: 'Покерные сессии',
+    poker_hands: 'Раздачи покера', poker_rooms: 'Покерные комнаты', rocket_rounds: 'Раунды «Ракеты»',
+    skin_operations: 'Операции со скинами', bonuses: 'Бонусы', cases: 'Кейсы', items: 'Предметы',
+    case_items: 'Содержимое кейсов', skin_variants: 'Варианты скинов', games: 'Игры',
+  };
+  const megabytes = bytes => (bytes / 1024 / 1024).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' МБ';
+  let backupMaxMb = 200;
+  let restoring = false;
+
+  function showBackupTab(user = app.user) {
+    get('admin-backup-tab').hidden = !user?.isMainAdmin;
+  }
+
+  async function openBackup() {
+    const summary = get('admin-backup-summary');
+    summary.textContent = 'Загружаем сведения о базе…';
+    try {
+      const info = await app.api('/admin/backup');
+      backupMaxMb = info.maxUploadMb;
+      const total = info.tables.reduce((sum, t) => sum + t.rows, 0);
+      const players = info.tables.find(t => t.name === 'users')?.rows ?? 0;
+      summary.textContent = 'В базе ' + num(players) + ' ' + plural(players, 'аккаунт', 'аккаунта', 'аккаунтов') +
+        ', всего ' + num(total) + ' ' + plural(total, 'запись', 'записи', 'записей') + ' · размер базы ' + megabytes(info.databaseBytes) +
+        ' · версия схемы: ' + num(info.migrations.length) + ' ' + plural(info.migrations.length, 'миграция', 'миграции', 'миграций') + '.';
+      get('admin-backup-rows').replaceChildren(...info.tables.map(t => row(TABLE_LABELS[t.name] ? TABLE_LABELS[t.name] + ' (' + t.name + ')' : t.name, num(t.rows))));
+    } catch (error) {
+      summary.textContent = '';
+      showError(error);
+    }
+  }
+
+  /** Ответ с ошибкой: сервер присылает JSON { error: { message } }. */
+  async function failure(response) {
+    const data = await response.json().catch(() => null);
+    if (!data && response.status === 413) {
+      return new Error('Файл слишком большой для хостинга: его прокси не пропускает такой объём (413).');
+    }
+    return new Error(data?.error?.message || 'Ошибка сервера (' + response.status + ')');
+  }
+
+  get('admin-backup-download').onclick = async () => {
+    const button = get('admin-backup-download');
+    const status = get('admin-backup-download-status');
+    button.disabled = true;
+    status.dataset.state = '';
+    status.textContent = 'Готовим копию — для большой базы это может занять минуту…';
+    try {
+      let response;
+      try {
+        response = await fetch(app.apiBase + '/admin/backup/download', { credentials: 'include' });
+      } catch {
+        throw new Error('Сервер недоступен. Проверьте подключение и попробуйте ещё раз.');
+      }
+      if (!response.ok) throw await failure(response);
+      const blob = await response.blob();
+      const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1] || 'scrumdrop-backup.gz';
+      const url = URL.createObjectURL(blob);
+      const link = el('a', { href: url, download: name, hidden: true });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      status.dataset.state = 'ok';
+      status.textContent = 'Готово: ' + name + ' (' + megabytes(blob.size) + '). Сохраните файл в надёжном месте.';
+    } catch (error) {
+      status.dataset.state = 'error';
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  get('admin-restore-form').onsubmit = async event => {
+    event.preventDefault();
+    if (restoring) return;
+    const fileInput = get('admin-restore-file');
+    const confirmInput = get('admin-restore-confirm');
+    const status = get('admin-restore-status');
+    const file = fileInput.files?.[0];
+    status.dataset.state = 'error';
+    if (!file) {
+      status.textContent = 'Выберите файл резервной копии.';
+      fileInput.focus();
+      return;
+    }
+    if (file.size > backupMaxMb * 1024 * 1024) {
+      status.textContent = 'Файл больше ' + backupMaxMb + ' МБ — сервер его не примет (настройка BACKUP_MAX_MB).';
+      return;
+    }
+    if (confirmInput.value.trim().toUpperCase() !== 'ВОССТАНОВИТЬ') {
+      status.textContent = 'Введите слово ВОССТАНОВИТЬ — так вы подтверждаете замену всех данных.';
+      confirmInput.focus();
+      return;
+    }
+
+    restoring = true;
+    const button = get('admin-restore-submit');
+    button.disabled = true;
+    status.dataset.state = '';
+    status.textContent = 'Загружаем и восстанавливаем — не закрывайте страницу…';
+    try {
+      let response;
+      try {
+        response = await fetch(app.apiBase + '/admin/backup/restore?confirm=restore', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: file,
+        });
+      } catch {
+        throw new Error('Связь прервалась. Если восстановление успело пройти, на сайт придётся войти заново.');
+      }
+      if (!response.ok) throw await failure(response);
+      const result = await response.json();
+      const total = result.tables.reduce((sum, t) => sum + t.rows, 0);
+      status.dataset.state = 'ok';
+      status.textContent = 'База восстановлена из копии от ' + date(result.createdAt) + ': ' + num(total) + ' ' +
+        plural(total, 'запись', 'записи', 'записей') + '. Все входы закрыты — сейчас откроется вход на сайт.';
+      setTimeout(() => {
+        location.hash = '#login';
+        location.reload();
+      }, 3000);
+    } catch (error) {
+      status.dataset.state = 'error';
+      status.textContent = error.message + ' Текущие данные не изменились.';
+      button.disabled = false;
+      restoring = false;
+    }
+  };
+
+  // -------------------------------------------------------------------------
   // Маршруты: #admin, #admin/users, #admin/users/42, #admin/transactions?user=42, …
   // -------------------------------------------------------------------------
   function parseHash(hash) {
@@ -456,12 +678,14 @@
     const userId = /^\d{1,15}$/.test(userParam || '') ? userParam : '';
     if (parts[1] === 'users' && /^\d{1,15}$/.test(parts[2] || '')) return { view: 'user', id: Number(parts[2]) };
     if (['users', 'transactions', 'bets', 'actions'].includes(parts[1])) return { view: parts[1], userId };
+    if (parts[1] === 'backup' && app.user?.isMainAdmin) return { view: 'backup' };
     return { view: 'overview' };
   }
 
   function route(hash) {
     const { view, id, userId } = parseHash(hash);
     showError(null);
+    showBackupTab();
     for (const node of document.querySelectorAll('#admin .admin-view')) node.hidden = node.id !== 'admin-' + view;
     const tab = view === 'user' ? 'users' : view;
     for (const link of document.querySelectorAll('.admin-tabs a')) {
@@ -481,10 +705,12 @@
       if (!gamesLoaded) app.api('/admin/stats').then(s => fillGameFilter(s.games)).catch(() => {});
       bets.open({ userId });
     } else if (view === 'actions') actions.open();
+    else if (view === 'backup') openBackup();
   }
 
   // Вышли из аккаунта или сменили пользователя — забываем открытого игрока.
   document.addEventListener('scrumdrop:user', event => {
+    showBackupTab(event.detail);
     if (!event.detail || event.detail.role !== 'admin') {
       currentUser = null;
       pendingAdjust = null;

@@ -62,6 +62,8 @@
 .admin-type,.admin-status,.admin-role { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.8rem; font-weight:650; background:#211832; color:#d7c4f7; white-space:nowrap }
 .admin-type[data-type="top_up"],.admin-status[data-status="won"] { background:#16260d; color:#b8f58a }
 .admin-type[data-type="admin_adjust"],.admin-role[data-role="admin"] { background:#2c1f0c; color:#ffcf85 }
+.admin-role[data-role="main"] { background:#3a2606; color:#ffd88f; box-shadow:inset 0 0 0 1px #c48a37 }
+.admin-main-note { margin:0; color:#ffd88f; font-size:.9rem }
 .admin-status[data-status="lost"],.admin-type[data-type="bet"],.admin-type[data-type="case_open"] { background:#2a1119; color:#ffb3c4 }
 
 /* Карточка игрока */
@@ -93,8 +95,34 @@
 .admin-form-status:empty { display:none }
 .admin-form-status[data-state="ok"] { color:#b8f58a }
 .admin-form-status[data-state="error"] { color:#ff9db2 }
+/* Резервные копии (только главный администратор) */
+.admin-backup-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:14px; margin-top:14px }
+.admin-backup-grid .admin-card { display:grid; align-content:start; gap:12px }
+.admin-backup-grid h2 { margin:0 }
+.admin-backup-grid .cta { justify-self:start }
+#admin-restore-form { display:grid; gap:7px }
+#admin-restore-form label { font-weight:600; font-size:.9rem; margin-top:4px }
+#admin-restore-form input { min-width:0; padding:8px 10px; border:1px solid #4a365f; border-radius:9px; background:#09070e; color:#fff; font:inherit }
+#admin-restore-form input:focus-visible { outline:none; border-color:#a884ff }
+#admin-restore-form .cta { margin-top:6px }
+.admin-backup-restore { border:1px solid #6b2c40 }
+.admin-backup-tables { margin-top:14px }
+.admin-backup-tables summary { cursor:pointer; color:#c9b9d8; font-weight:600 }
 
-@media(max-width:900px) { .admin-user-grid { grid-template-columns:1fr } }
+/* Бан и инвентарь игрока */
+.admin-user-grid > .admin-card:first-child { grid-row:span 2 }
+.admin-user-grid > .admin-ban { grid-column:2 }
+.admin-ban-state { margin:0 0 10px; color:#b2adbd }
+.admin-ban-state[data-banned="true"] { color:#ff9db2; font-weight:600 }
+#admin-ban-form { display:grid; gap:7px }
+#admin-ban-form label { font-weight:600; font-size:.9rem; margin-top:4px }
+#admin-ban-days,#admin-ban-reason { min-width:0; border-radius:10px; background:#08080b; color:inherit; border:1px solid #534c61; font:inherit; font-weight:400; padding:9px 11px }
+#admin-ban-days:focus-visible,#admin-ban-reason:focus-visible { border-color:#a884ff; outline:none }
+.admin-role[data-role="banned"] { background:#3a1119; color:#ffb3c4; box-shadow:inset 0 0 0 1px #8a3f58 }
+.admin-inventory { margin-top:12px; grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr)) }
+.admin-inventory .skin-card { position:relative }
+.admin-inventory-meta { display:block; padding:0 10px 10px; color:#a89bb1; font-size:.72rem; line-height:1.35 }
+@media(max-width:900px) { .admin-user-grid { grid-template-columns:1fr } .admin-user-grid > .admin-card:first-child { grid-row:auto } .admin-user-grid > .admin-ban { grid-column:auto } }
 @media(max-width:600px) {
   .admin { margin-block:22px 40px; gap:14px }
   .admin-tabs { gap:4px }

@@ -122,26 +122,51 @@ describe('изменение баланса', () => {
     ]);
   });
 
-  test('списание: нельзя увести баланс в минус, в пределах баланса — можно', async () => {
+  test('списание: любой суммы — больше баланса списывается весь баланс, в минус не уходит', async () => {
     const { player: boss } = await admin();
     const { user } = await registered();
 
-    const tooMuch = await boss.post(`/admin/users/${user.id}/balance`, {
-      amount: -101,
-      reason: 'Штраф',
-      requestId: randomUUID(),
-    });
-    assert.equal(tooMuch.status, 409);
-    assert.equal(tooMuch.data.error.code, 'balance_would_be_negative');
-    assert.equal(tooMuch.data.error.details.balance, 100);
-
-    const ok = await boss.post(`/admin/users/${user.id}/balance`, {
-      amount: -100,
+    const part = await boss.post(`/admin/users/${user.id}/balance`, {
+      amount: -30,
       reason: 'Штраф за мультиаккаунт',
       requestId: randomUUID(),
     });
-    assert.equal(ok.status, 201);
-    assert.equal(ok.data.balance, 0);
+    assert.equal(part.status, 201);
+    assert.equal(part.data.balance, 70);
+
+    // Больше лимита начисления и больше баланса — списывается всё, что есть.
+    const all = await boss.post(`/admin/users/${user.id}/balance`, {
+      amount: -5_000_000,
+      reason: 'Штраф',
+      requestId: randomUUID(),
+    });
+    assert.equal(all.status, 201, JSON.stringify(all.data));
+    assert.equal(all.data.balance, 0);
+    assert.equal(all.data.transaction.amount, -70);
+    assert.equal(all.data.requested, -5_000_000);
+
+    const empty = await boss.post(`/admin/users/${user.id}/balance`, {
+      amount: -1,
+      requestId: randomUUID(),
+    });
+    assert.equal(empty.status, 409);
+    assert.equal(empty.data.error.code, 'balance_empty');
+  });
+
+  test('причина необязательна: пустая — NULL в журнале', async () => {
+    const { player: boss } = await admin();
+    const { user } = await registered();
+
+    for (const reason of [undefined, null, '', '   ']) {
+      const res = await boss.post(`/admin/users/${user.id}/balance`, { amount: 5, reason, requestId: randomUUID() });
+      assert.equal(res.status, 201, JSON.stringify({ reason, data: res.data }));
+      assert.equal(res.data.transaction.admin.reason, null);
+    }
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS n FROM admin_actions WHERE target_user_id = $1 AND reason IS NULL`,
+      [user.id],
+    );
+    assert.equal(rows[0].n, 4);
   });
 
   test('повтор того же requestId не меняет баланс второй раз; другой суммой — 409', async () => {
@@ -178,8 +203,8 @@ describe('изменение баланса', () => {
       [{ amount: 1.5 }, 'amount'],
       [{ amount: 100_001 }, 'amount'],
       [{ amount: '10' }, 'amount'],
-      [{ reason: 'ok' }, 'reason'],
       [{ reason: 'x'.repeat(201) }, 'reason'],
+      [{ reason: 42 }, 'reason'],
       [{ requestId: 'nope' }, 'requestId'],
     ] as const) {
       const res = await send(body);
@@ -418,5 +443,128 @@ describe('администратор из секретов ADMIN_USERNAME, ADMIN
     assert.throws(() => parseSecretAdmin({ username: 'boss', email: 'boss@example.com', password: 'short' }), /ADMIN_PASSWORD: Пароль/);
     assert.throws(() => parseSecretAdmin({ username: 'b', email: 'boss@example.com', password: 'long-enough' }), /ADMIN_USERNAME/);
     assert.throws(() => parseSecretAdmin({ username: 'boss', email: 'not-mail', password: 'long-enough' }), /ADMIN_EMAIL/);
+  });
+});
+
+describe('главный администратор', () => {
+  test('первый администратор из секретов — главный; снять с него права нельзя', async () => {
+    const { ensureSecretAdmin, claimMainAdmin } = await import('../src/admins.ts');
+    // В общей тестовой базе главный мог появиться в предыдущих тестах — тогда проверяем его.
+    await ensureSecretAdmin({ username: 'main-boss', email: 'main-boss@example.com', password: 'main-horse-1' });
+    const { rows } = await pool.query(`SELECT id FROM users WHERE is_main_admin`);
+    assert.equal(rows.length, 1, 'главный администратор всегда один');
+    const mainId = rows[0].id;
+
+    const { player: boss, user: bossUser } = await admin();
+    const card = await boss.get(`/admin/users/${mainId}`);
+    assert.equal(card.data.user.isMainAdmin, true);
+    assert.equal(card.data.user.role, 'admin');
+
+    const demote = await boss.patch(`/admin/users/${mainId}/role`, { role: 'user', reason: 'Переворот' });
+    assert.equal(demote.status, 403);
+    assert.equal(demote.data.error.code, 'main_admin_protected');
+    const after = await pool.query(`SELECT role FROM users WHERE id = $1`, [mainId]);
+    assert.equal(after.rows[0].role, 'admin');
+
+    // Второго главного не назначить, а база сама не даст снять права.
+    assert.equal(await claimMainAdmin(bossUser.id), false);
+    await assert.rejects(
+      pool.query(`UPDATE users SET role = 'user' WHERE id = $1`, [mainId]),
+      /users_main_admin_is_admin/,
+    );
+
+    // Обычного администратора по-прежнему можно разжаловать.
+    const { user: helper } = await admin();
+    const ok = await boss.patch(`/admin/users/${helper.id}/role`, { role: 'user' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data.user.role, 'user');
+  });
+});
+
+describe('бан и инвентарь игрока', () => {
+  test('бан на срок: игрок выходит и не может войти; разбан возвращает доступ; всё в журнале', async () => {
+    const { player: boss } = await admin();
+    const { player, user, username } = await registered('banme');
+    const { user: other } = await registered('bystander');
+
+    const res = await boss.post(`/admin/users/${user.id}/ban`, { days: 7, reason: '  мультиаккаунт ' });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    assert.equal(res.data.user.ban.active, true);
+    assert.equal(res.data.user.ban.reason, 'мультиаккаунт');
+    const days = (Date.parse(res.data.user.ban.until) - Date.now()) / 86_400_000;
+    assert.ok(days > 6.9 && days <= 7, String(days));
+
+    assert.equal((await player.get('/me')).status, 401, 'открытая сессия закрыта');
+    const login = await new Player().post('/auth/login', { login: username, password: 'correct-horse' });
+    assert.equal(login.status, 403);
+    assert.equal(login.data.error.code, 'account_banned');
+    assert.match(login.data.error.message, /мультиаккаунт/);
+    // С неверным паролем о бане не сообщаем.
+    assert.equal((await new Player().post('/auth/login', { login: username, password: 'wrong-horse' })).status, 401);
+
+    const list = await boss.get('/admin/users?status=banned&limit=200');
+    assert.ok(list.data.users.some((u: { id: number; banned: boolean }) => u.id === user.id && u.banned));
+    assert.ok(!list.data.users.some((u: { id: number }) => u.id === other.id));
+
+    const promote = await boss.patch(`/admin/users/${user.id}/role`, { role: 'admin' });
+    assert.equal(promote.status, 409);
+    assert.equal(promote.data.error.code, 'user_banned');
+
+    const unban = await boss.post(`/admin/users/${user.id}/unban`, {});
+    assert.equal(unban.status, 200);
+    assert.equal(unban.data.user.ban, null);
+    assert.equal((await new Player().post('/auth/login', { login: username, password: 'correct-horse' })).status, 200);
+    assert.equal((await boss.post(`/admin/users/${user.id}/unban`, {})).data.error.code, 'not_banned');
+
+    const card = await boss.get(`/admin/users/${user.id}`);
+    assert.deepEqual(
+      card.data.actions.items.map((a: { action: string }) => a.action),
+      ['unban', 'ban'],
+    );
+  });
+
+  test('бан навсегда; истёкший бан не мешает войти; администратора и себя заблокировать нельзя', async () => {
+    const { player: boss, user: bossUser } = await admin();
+    const { user: target, username } = await registered('forever');
+
+    const forever = await boss.post(`/admin/users/${target.id}/ban`, { days: null });
+    assert.equal(forever.status, 200);
+    assert.equal(forever.data.user.ban.until, null);
+    assert.equal(forever.data.user.ban.reason, null);
+
+    // Срок бана прошёл — вход снова работает, в списке игрок уже без бана.
+    await pool.query(
+      `UPDATE users SET banned_at = now() - interval '2 days', banned_until = now() - interval '1 day' WHERE id = $1`,
+      [target.id],
+    );
+    assert.equal((await new Player().post('/auth/login', { login: username, password: 'correct-horse' })).status, 200);
+    const card = await boss.get(`/admin/users/${target.id}`);
+    assert.equal(card.data.user.ban.active, false);
+
+    const { user: otherAdmin } = await admin();
+    const adminBan = await boss.post(`/admin/users/${otherAdmin.id}/ban`, {});
+    assert.equal(adminBan.status, 403);
+    assert.equal(adminBan.data.error.code, 'target_not_player');
+    assert.equal((await boss.post(`/admin/users/${bossUser.id}/ban`, {})).data.error.code, 'own_ban');
+    assert.equal((await boss.post(`/admin/users/${target.id}/ban`, { days: 0 })).status, 400);
+    assert.equal((await boss.post(`/admin/users/${target.id}/ban`, { reason: 'x'.repeat(201) })).status, 400);
+
+    const { player } = await registered();
+    assert.equal((await player.post(`/admin/users/${target.id}/ban`, {})).status, 403, 'обычный игрок банить не может');
+  });
+
+  test('карточка игрока показывает его инвентарь', async () => {
+    const { player: boss } = await admin();
+    const { user } = await registered('collector');
+    const empty = await boss.get(`/admin/users/${user.id}`);
+    assert.deepEqual(empty.data.inventory, { items: [], count: 0, value: 0 });
+
+    const { rows: [item] } = await pool.query(`SELECT id FROM items ORDER BY id LIMIT 1`);
+    await pool.query(`INSERT INTO inventory_items (user_id, item_id) VALUES ($1, $2), ($1, $2)`, [user.id, item.id]);
+    const card = await boss.get(`/admin/users/${user.id}`);
+    assert.equal(card.data.inventory.count, 2);
+    assert.equal(card.data.inventory.items.length, 2);
+    assert.ok(card.data.inventory.items[0].item.name);
+    assert.ok(card.data.inventory.value > 0);
   });
 });
