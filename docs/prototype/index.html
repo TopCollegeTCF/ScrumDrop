@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=game-picker"><link rel="stylesheet" href="mine.css?v=reels-hp"><link rel="stylesheet" href="flight.css?v=game-help"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScrumDrop — Коллекция кейсов</title><link rel="stylesheet" href="cases.css?v=game-picker"><link rel="stylesheet" href="mine.css?v=deep-view"><link rel="stylesheet" href="flight.css?v=game-help"></head>
 <body>
 <header><div class="bar"><a class="brand" href="#">Scrum<span>Drop</span></a><nav class="main-nav" aria-label="Разделы сайта">
 <a href="#catalog"><span aria-hidden="true">▣</span> Кейсы</a>
@@ -20,10 +20,11 @@
 <div class="mine-header"><h2>Шахта «Разлом»</h2><div class="mine-actions"><fieldset id="mine-count"><legend>Кирок в броске</legend><label><input type="radio" name="tool-count" value="1" checked><span>1</span></label><label><input type="radio" name="tool-count" value="2"><span>2</span></label><label><input type="radio" name="tool-count" value="3"><span>3</span></label><label><input type="radio" name="tool-count" value="4"><span>4</span></label><label><input type="radio" name="tool-count" value="5"><span>5</span></label></fieldset><button class="top-up" type="button" id="mine-demo-credit">Тестовые +15 500 монет</button><label class="auto-throw"><input type="checkbox" id="mine-auto"> Автобросок</label><button class="cta cta-green" type="button" id="mine-start">Бросить кирку · 500 монет</button></div></div>
 <details class="game-help"><summary>Как играть</summary><p>Нажми на столбец шахты или передвинь руку и нажми «Бросить кирку». Первая кирка стоит 500 монет, каждая следующая вдвое дороже. Все выбранные кирки падают одновременно и добывают очки вместе. В конце раунда каждое итоговое очко приносит одну монету. Материал выпадет перед полётом. Каждый удар расходует прочность, а разрушенная руда приносит очки. Динамит расчищает круг диаметром 4 блока. Верстак повышает редкость кирки на одну ступень и полностью восстанавливает прочность. С глубины 9 м встречается обсидиан — 14 прочности и 180 очков. Чем глубже, тем чаще встречается твёрдая порода. Каждая выбранная кирка добавляет 25 м глубины. На дне восемь сундуков: в центре ×2–×3, у краёв ×8–×10. Первый, которого коснётся кирка, умножит все очки броска (×2–×8 или ×10) и завершит раунд.</p></details>
 <div class="shaft-frame"><div class="shaft-meter"><b id="mine-tool">Кирка</b><span id="mine-hp">— HP</span><span id="pick-health" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-label="Прочность кирки"></span></div>
+<div class="shaft-stats"><span>Глубина <b id="mine-depth">0 / 25 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
+<p id="mine-status" role="status"></p>
 <canvas id="shaft" width="480" height="460" aria-label="Шахта шириной восемь блоков"></canvas>
 <div class="shaft-console"><label class="aim"><input id="mine-aim" aria-label="Место броска" type="range" min="0.5" max="7.5" step="0.01" value="3.5"><span class="aim-hand" aria-hidden="true">🖐️</span></label>
-<div class="shaft-stats"><span>Глубина <b id="mine-depth">0 / 25 м</b></span><span>Очки <b id="mine-score">0</b></span><span>Рекорд <b id="mine-best">0</b></span></div>
-<p id="mine-status" role="status">Кирка готова к броску.</p></div></div>
+</div></div>
 </article>
 <article class="account-card flight" id="flight" hidden>
 <div class="flight-head"><h2>Самолёт «Вираж»</h2><div class="mine-actions"><label class="auto-throw"><input type="checkbox" id="flight-auto"> Автополёт</label><button class="cta cta-green" type="button" id="flight-start">Начать полёт · 300 монет</button></div></div>
@@ -64,4 +65,4 @@
 <p>Демо: привязка карты и пополнение появятся позже.</p>
 <button type="button" class="cta" disabled>Привязать карту</button>
 </dialog>
-<script src="cases.js?v=game-picker"></script><script type="module" src="mine.js?v=game-picker"></script><script type="module" src="flight.js?v=game-picker"></script></body></html>
+<script src="cases.js?v=game-picker"></script><script type="module" src="mine.js?v=deep-view"></script><script type="module" src="flight.js?v=game-picker"></script></body></html>

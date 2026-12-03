@@ -6,7 +6,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
   const countInput=el('mine-count');
   function preview(){
     round=createRound(0,Number(el('mine-aim').value),Number(countInput.querySelector(':checked').value));
-    camera=0;phase='idle';
+    camera=0;phase='idle';el('mine-status').textContent='';
     updatePrice();updateHud();render();
   }
   function updatePrice(){
@@ -92,7 +92,6 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
       el('mine-start').disabled=false;countInput.disabled=false;el('mine-aim').disabled=false;render();return;
     }
     phase='done';best=Math.max(best,payout);localStorage.setItem('scrumdrop-shaft-best-v1',best);
-    el('mine-status').textContent=round.status+' Начислено монет: '+payout+'.';
     el('mine-start').disabled=false;countInput.disabled=false;updatePrice();el('mine-aim').disabled=false;
     scheduleAuto();updateHud();render();
   }
@@ -247,15 +246,15 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
     ctx.restore();
   }
   function launch(){
-    phase='fall';el('mine-status').textContent=round.status;updateHud();
+    phase='fall';updateHud();
   }
   function physics(dt){
     round.step();
-    if(!round.done)camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-1.6))-camera)*(1-Math.exp(-7*dt));
+    if(!round.done)camera+=(Math.max(0,...round.tools.filter(t=>t.hp).map(t=>t.y-.7))-camera)*(1-Math.exp(-7*dt));
     if(round.done){
       if(round.opened>=0 && unit>0)camera=round.chestRow+2-height/unit*.48;
       finish();
-    }else if(round.status!==el('mine-status').textContent)el('mine-status').textContent=round.status;
+    }
   }
   function frame(t) {
     request=0;
@@ -285,14 +284,14 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=r
       if(!await changeMineCoins(-throwCost(count)))throw new Error('Для следующего броска нужно '+throwCost(count)+' монет.');
     }catch(error){
       phase=before;autoThrow.checked=false;
-      el('mine-status').textContent=(before==='done'?round.status+' Начислено монет: '+payout+'. ':'')+error.message;
+      el('mine-status').textContent=error.message;
       countInput.disabled=false;el('mine-start').disabled=false;el('mine-aim').disabled=false;return;
     }
     round=createRound(crypto.getRandomValues(new Uint32Array(1))[0],aim,count);
     payout=0;
     camera=roll=accumulator=0;phase='roll';
     el('mine-tool').textContent='Выбор кирки';
-    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='Определяем материал кирки…';updateHud();resume();
+    countInput.disabled=true;el('mine-start').disabled=true;el('mine-aim').disabled=true;el('mine-status').textContent='';updateHud();resume();
   };
   el('mine-start').onclick=startThrow;
   canvas.onclick=event=>{
