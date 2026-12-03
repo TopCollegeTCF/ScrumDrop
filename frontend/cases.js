@@ -610,6 +610,23 @@ function showPage() {
 // ---------------------------------------------------------------------------
 // Мини-игра «Тест реакции». Рекорд игрока — на сервере, гостя — в браузере.
 // ---------------------------------------------------------------------------
+const gameButtons = document.querySelectorAll('.game-picker button');
+for (const button of gameButtons) {
+  button.onclick = () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    for (const item of gameButtons) {
+      const selected = item === button;
+      item.setAttribute('aria-pressed', String(selected));
+      const game = get(item.getAttribute('aria-controls'));
+      game.hidden = !selected;
+      const auto = game.querySelector('.auto-throw input');
+      if (auto && !selected) auto.checked = false;
+    }
+    resetReaction();
+    document.dispatchEvent(new Event('gamechange'));
+  };
+}
+
 const reaction = get('reaction');
 const reactionStatus = get('reaction-status');
 const recordKey = 'scrumdrop-reaction-v1';

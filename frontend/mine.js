@@ -69,12 +69,12 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=
   const autoThrow=el('mine-auto');
   let autoTimer;
   function scheduleAuto(){
-    if(!autoThrow.checked || document.hidden || location.hash!=='#games' || (phase!=='done' && phase!=='idle')){
+    if(!autoThrow.checked || document.hidden || location.hash!=='#games' || canvas.closest('article').hidden || (phase!=='done' && phase!=='idle')){
       clearTimeout(autoTimer);autoTimer=undefined;return;
     }
     if(autoTimer===undefined)autoTimer=setTimeout(()=>{
       autoTimer=undefined;
-      if(autoThrow.checked && !document.hidden && location.hash==='#games')startThrow();
+      if(autoThrow.checked && !document.hidden && location.hash==='#games' && !canvas.closest('article').hidden)startThrow();
     },1000);
   }
   autoThrow.onchange=()=>{
@@ -263,7 +263,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=
   function resume() {
     scheduleAuto();
     cancelAnimationFrame(request);previous=undefined;
-    if(!document.hidden && location.hash==='#games')request=requestAnimationFrame(frame);
+    if(!document.hidden && location.hash==='#games' && !canvas.closest('article').hidden)request=requestAnimationFrame(frame);
   }
   async function startThrow(){
     if(phase!=='idle' && phase!=='done')return;
@@ -308,6 +308,7 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=
     const scale=Math.min(devicePixelRatio,2);canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
     ctx.setTransform(scale,0,0,scale,0,0);render();
   }).observe(canvas);
+  document.addEventListener('gamechange',resume);
   document.addEventListener('visibilitychange',resume);window.addEventListener('hashchange',resume);
   el('mine-best').textContent=best;
 })();
