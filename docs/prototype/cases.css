@@ -105,3 +105,16 @@ dialog{width:min(390px,90vw);padding:24px;border-radius:22px;text-align:center;b
 @media (prefers-reduced-motion: reduce) {
   .cta-green:active { transform: none; }
 }
+
+.game-picker {display:flex;gap:6px;width:fit-content;max-width:100%;margin:0 auto 24px;padding:5px;background:#100d16;border:1px solid #352945;border-radius:16px}
+.game-picker button {display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border:1px solid transparent;border-radius:11px;color:#d5c9e4;background:transparent;font:600 15px/1.4 system-ui;cursor:pointer;transition:background .16s,color .16s}
+.game-picker svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.game-picker button:hover {background:#241735;color:#fff}
+.game-picker button[aria-pressed=true] {background:#39215a;border-color:#9863db;color:#f1e7ff}
+.game-picker button[aria-pressed=true] svg {color:#adf477}
+.game-picker button:focus-visible {outline:2px solid #adf477;outline-offset:2px}
+#games>article {margin-inline:auto}
+@media(max-width:540px){
+  .game-picker {width:100%;gap:3px}
+  .game-picker button {flex:1;flex-direction:column;gap:4px;padding:7px 1px;font-size:13px}
+}

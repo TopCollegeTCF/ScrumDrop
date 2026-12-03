@@ -244,7 +244,7 @@ function draw(){
   ctx.moveTo(3.9,-blade);ctx.lineTo(3.9,blade);ctx.stroke();ctx.restore();
 }
 function tick(t){
-  frame=0;if(!active||document.hidden||location.hash!=='#games')return;
+  frame=0;if(!active||document.hidden||location.hash!=='#games' || canvas.closest('article').hidden)return;
   remainder+=last===undefined?0:clamp((t-last)/1000,0,.1);last=t;
   while(remainder>=step&&active){advance(step);remainder-=step}
   hud();draw();if(active)frame=requestAnimationFrame(tick);
@@ -253,7 +253,7 @@ const autoFlight=document.querySelector('#flight-auto');
 let autoTimer;
 autoFlight.checked=false;
 function canRepeat(){
-  return autoFlight.checked && !start.disabled && !document.hidden && location.hash==='#games';
+  return autoFlight.checked && !start.disabled && !document.hidden && location.hash==='#games' && !canvas.closest('article').hidden;
 }
 function scheduleAuto(){
   clearTimeout(autoTimer);
@@ -266,7 +266,7 @@ autoFlight.onchange=()=>{
 function resume(){
   scheduleAuto();
   cancelAnimationFrame(frame);last=undefined;
-  if(active&&!document.hidden&&location.hash==='#games')frame=requestAnimationFrame(tick);
+  if(active&&!document.hidden&&location.hash==='#games' && !canvas.closest('article').hidden)frame=requestAnimationFrame(tick);
 }
 start.onclick=async()=>{
   if(start.disabled)return;
@@ -282,6 +282,7 @@ start.onclick=async()=>{
   reset(true);active=true;status.textContent='Скорость запуска · '+launchSpeed+' м/с';hud();draw();
   resume();
 };
+document.addEventListener('gamechange',resume);
 document.addEventListener('visibilitychange',resume);window.addEventListener('hashchange',resume);
 reset();hud();
 new ResizeObserver(()=>{
