@@ -1,62 +1,15 @@
-// Координаты в метрах: высота положительна вверх, скорость — м/с.
+import {createFlight,step,clamp,deckHeight,deckLength,viewHeight,launchCost} from './flight-engine.mjs?v=coins300';
 const canvas=document.querySelector('#flight-sky'), ctx=canvas.getContext('2d');
 const start=document.querySelector('#flight-start'), status=document.querySelector('#flight-status');
 const distance=document.querySelector('#flight-distance'), score=document.querySelector('#flight-score');
-const step=1/120, clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-const runwayHeight=6, deckHeight=4.5, deckLength=80;
-const saved=document.querySelector('#flight-saved');
-const savedKey='scrumdrop-flight-saved-v1';
-let ships, nextColumn, result=null;
-function showSaved(){
-  saved.textContent='Сохранено: '+Number(localStorage.getItem(savedKey)||0).toLocaleString('ru-RU');
-}
-showSaved();
-window.addEventListener('storage',event=>{if(event.key===savedKey)showSaved()});
-let launchSpeed, penalty=false;
-const trail=[];
-const viewHeight=49;
-let plane, rings, active=false, frame=0, last, remainder=0;
-let width=0,height=0,scale=1, ceiling=0, bonus=0, segment=0, flash=0, time=0;
-function reset(launch=false){
-  ships=[105+Math.random()*100];nextColumn=80;
-  result=null;
-  launchSpeed=launch?33+Math.floor(Math.random()*15):40;
-  plane={x:0,y:7,vx:launchSpeed,vy:launchSpeed*.26,pitch:.35,turn:0};
-  rings=[];trail.length=0;
-  extendRoute();
-  bonus=segment=flash=time=remainder=0;ceiling=viewHeight-7;penalty=false;
-}
-function extendRoute(){
-  while(ships[0]+deckLength<plane.x-80)ships.shift();
-  while(ships.at(-1)<plane.x+180)ships.push(ships.at(-1)+deckLength+50+Math.random()*145);
-  while(rings.length && rings[0].x<plane.x-80)rings.shift();
-  if(nextColumn>=plane.x+145)return;
-  // На каждом участке выбираем одну случайную высоту.
-  while(nextColumn<plane.x+145){
-    const x=nextColumn;
-    nextColumn+=10;
-    const center=x<160 ? 36 : Math.max(19,plane.y*.65+13);
-    const base=center-13+Math.random()*10;
-    const lane=x===80 ? 1 : Math.floor(Math.random()*3);
-    const heightRoll=base+lane*10;
-    const floor=ships.some(start=>x>=start-4 && x<=start+deckLength) ? 16 : 6;
-    if((lane===0 && Math.random()<.25) || heightRoll<floor)continue;
-    // Расширяем диапазон высот, сохраняя просвет над водой и палубой.
-    const low=Math.max(floor,center-13);
-    const bottom=Math.max(floor,center-20);
-    const y=bottom+(heightRoll-low)/(center+17-low)*(center+23-bottom);
-    const fork=Math.random()<.30;
-    if(!fork && Math.random()<.25){
-      rings.push({x,y,extra:100+Math.floor(Math.random()*201)});
-      continue;
-    }
-    const values=fork?[2,2,3]:[2,2,3,5];
-    rings.push({x,y,fork,value:values[Math.floor(Math.random()*values.length)]});
-  }
-  rings.sort((a,b)=>a.x-b.x);
- }
-function points(){return Math.floor(plane.x)+bonus}
+const saved=document.querySelector('#flight-saved'), app=window.ScrumDrop;
+const runwayHeight=6;
+let flight=createFlight(0,false), active=false, frame=0, last, remainder=0;
+let width=0,height=0,scale=1, pending=null, result=null;
 function hud(){
+  const {plane,ships,points}=flight;
+  const {flash,time,message}=flight.effects;
+  if(active && flash>0)status.textContent=message;
   const deckStart=ships.find(x=>x+deckLength>=plane.x);
   distance.textContent='Дистанция · '+Math.floor(plane.x)+' м';
   if(active && flash===0 && time>1.2){
@@ -64,91 +17,41 @@ function hud(){
   }
   score.textContent=(result??points())+' очков';
 }
-function finish(landed){
-  active=false;start.disabled=false;start.textContent='Ещё полёт';
-  result=landed?points():0;
-  if(landed){
-    const total=Number(localStorage.getItem(savedKey)||0)+result;
-    localStorage.setItem(savedKey,String(total));
-    showSaved();
-    status.textContent='Посадка на корабль! Сохранено очков за полёт: '+result+'.';
-  }else{
-    status.textContent='Самолёт упал в воду. Потеряно очков за полёт: '+points()+'.';
-  }
-}
-function advance(dt){
-  const p=plane, speed=Math.hypot(p.vx,p.vy), path=Math.atan2(p.vy,p.vx);
-  // Высоту после взлёта определяют скорость и импульсы от предметов.
-  const target=p.x<71 ? .34 : -.14;
-  p.turn+=((target-p.pitch)*8-p.turn*4)*dt;
-  p.pitch+=p.turn*dt;
-  const alpha=clamp(p.pitch-path,-.8,.8);
-  // При большом угле атаки поток срывается: подъёмная сила падает, сопротивление растёт.
-  const stall=clamp((Math.abs(alpha)-.29)/.42,0,1);
-  const lift=.016*speed*speed*(.37+3.1*alpha)*(1-.74*stall);
-  const drag=speed*speed*(.005+.022*alpha*alpha+.032*stall);
-  p.vx+=(9*Math.cos(p.pitch)-drag*p.vx/speed-lift*p.vy/speed)*dt;
-  p.vy+=(9*Math.sin(p.pitch)-drag*p.vy/speed+lift*p.vx/speed-9.81)*dt;
-  p.vx=Math.max(3,p.vx);
-  const oldX=p.x,oldY=p.y;
-  p.x+=p.vx*dt;p.y+=p.vy*dt;time+=dt;flash=Math.max(0,flash-dt);
-  extendRoute();
-  for(const ring of rings){
-    if(ring.x>p.x)break;
-    if(ring.x<=oldX)continue;
-    const crossing=oldY+(p.y-oldY)*(ring.x-oldX)/(p.x-oldX);
-    if(Math.abs(crossing-ring.y)<=2.6){
-      penalty=Boolean(ring.fork);
-      if(penalty){
-        bonus=Math.floor(points()/ring.value)-Math.floor(p.x);
-        const slowdown=ring.value===3?30:20;
-        p.vx*=1-slowdown/100;
-        p.vy=clamp(p.vy*.28-19-4*ring.value,-39,-20);
-        status.textContent='Штраф ÷'+ring.value+' · скорость −'+slowdown+'%';
-      }else if(ring.extra){
-        bonus+=ring.extra;
-        p.vy=clamp(p.vy*.28+22,18,38);
-        status.textContent='Золотой бонус · +'+ring.extra;
-      }else{
-        bonus+=Math.floor((ring.x-segment)*(ring.value-1));
-        p.vy=clamp(p.vy*.28+16+3*ring.value,18,38);
-        status.textContent='Кольцо ×'+ring.value+' · подъём!';
-      }
-      p.pitch=Math.atan2(p.vy,p.vx)*.48;
-      p.turn=0;
-      segment=ring.x;flash=.42;ring.collected=true;
+async function finish(){
+  active=false;
+  result=flight.landed?flight.points():0;
+  status.textContent='Подводим итог полёта…';
+  try{
+    if(app.user?.id!==pending.userId)throw new Error('Аккаунт изменился.');
+    const data=await app.api('/flight/finish',{method:'POST',body:{requestId:pending.requestId}});
+    if(app.user?.id!==pending.userId)throw new Error('Аккаунт изменился.');
+    pending=null;
+    app.setBalance(data.balance);
+    result=data.payout;
+    saved.textContent='Награда: '+(result?'+'+result:'0');
+    status.textContent=result?'Посадка на корабль! Начислено монет: '+result+'.':'Падение в воду. Потеряно очков: '+flight.points()+'.';
+    start.textContent='Ещё полёт · '+launchCost+' монет';
+    hud();
+  }catch(error){
+    autoFlight.checked=false;
+    status.textContent=error.message;
+    start.textContent='Получить результат';
+  }finally{
+    start.disabled=false;
+    if(autoFlight.checked && app.user.balance<launchCost){
+      autoFlight.checked=false;
+      status.textContent+=' Для следующего полёта нужно 300 монет.';
     }
+    scheduleAuto();
   }
-  if(!trail.length || time-trail.at(-1).t>=.025){
-    trail.push({x:p.x,y:p.y,t:time,color:flash>0?(penalty?'#ff727f':'#b8ff83'):'#e9ddff'});
-    if(trail.length>22)trail.shift();
-  }
-  const follow=Math.max(viewHeight-7,p.y+viewHeight*.52+p.vy*.09);
-  ceiling+=(follow-ceiling)*(1-Math.exp(-8*dt));
-  const deckStart=ships.find(x=>x+deckLength>=oldX);
-  const deckEnd=deckStart+deckLength;
-  const contact=deckHeight+1;
-  // Колёса могут зацепить край палубы при небольшом недолёте по высоте.
-  const atEdge=oldX<deckStart && p.x>=deckStart && p.vy<=0 && p.y>=contact-1.5 && p.y<=contact;
-  if(atEdge || (oldY>=contact && p.y<contact)){
-    const x=atEdge ? deckStart : oldX+(p.x-oldX)*(oldY-contact)/(oldY-p.y);
-    if(x>=deckStart && x<=deckEnd){
-      p.x=x;p.y=contact;p.vx=p.vy=p.pitch=p.turn=0;
-      finish(true);return;
-    }
-  }
-  // При ударе о борт самолёт остаётся у кормы и падает в воду.
-  if(p.x>=deckStart && p.x<=deckEnd && p.y<contact){
-    p.x=deckStart-4;
-    p.vx=3;p.vy=Math.min(-6,p.vy);
-  }
-  if(p.y<=1){p.y=1;finish(false)}
 }
 function poly(vertices,color){
   ctx.beginPath();vertices.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
   ctx.closePath();ctx.fillStyle=color;ctx.fill();
 }
 function draw(){
+  const {plane,ships,rings,trail}=flight;
+  const {ceiling,time,flash,penalty}=flight.effects;
   if(!width)return;
   const sky=ctx.createLinearGradient(0,0,0,height);
   sky.addColorStop(0,'#1c1539');sky.addColorStop(.64,'#73558d');sky.addColorStop(1,'#e3a58f');
@@ -240,19 +143,54 @@ function draw(){
 function tick(t){
   frame=0;if(!active||document.hidden||location.hash!=='#games')return;
   remainder+=last===undefined?0:clamp((t-last)/1000,0,.1);last=t;
-  while(remainder>=step&&active){advance(step);remainder-=step}
+  while(remainder>=step&&active){flight.advance();remainder-=step;if(flight.landed!==null)void finish()}
   hud();draw();if(active)frame=requestAnimationFrame(tick);
 }
+const autoFlight=document.querySelector('#flight-auto');
+let autoTimer;
+autoFlight.checked=false;
+function canRepeat(){
+  return autoFlight.checked && !start.disabled && !document.hidden && location.hash==='#games';
+}
+function scheduleAuto(){
+  clearTimeout(autoTimer);
+  if(canRepeat())autoTimer=setTimeout(()=>{if(canRepeat())start.click()},1000);
+}
+autoFlight.onchange=()=>{
+  clearTimeout(autoTimer);
+  if(canRepeat())start.click();
+};
 function resume(){
+  scheduleAuto();
   cancelAnimationFrame(frame);last=undefined;
   if(active&&!document.hidden&&location.hash==='#games')frame=requestAnimationFrame(tick);
 }
-start.onclick=()=>{
-  reset(true);active=true;start.disabled=true;status.textContent='Скорость запуска · '+launchSpeed+' м/с';hud();draw();
-  resume();
+start.onclick=async()=>{
+  if(start.disabled)return;
+  clearTimeout(autoTimer);
+  if(!app.user){autoFlight.checked=false;app.openLogin('#games');return}
+  start.disabled=true;
+  const userId=app.user.id;
+  if(pending?.userId!==userId)pending={userId,requestId:app.uuid()};
+  if(pending.started)return finish();
+  try{
+    const data=await app.api('/flight/start',{method:'POST',body:{requestId:pending.requestId}});
+    if(app.user?.id!==userId)throw new Error('Аккаунт изменился.');
+    app.setBalance(data.balance);
+    pending.requestId=data.requestId;pending.started=true;
+    flight=createFlight(data.seed);
+    saved.textContent='Награда: 0';
+    result=null;remainder=0;active=true;
+    status.textContent='Скорость запуска · '+flight.launchSpeed+' м/с';
+    hud();draw();resume();
+  }catch(error){
+    autoFlight.checked=false;
+    if(error.status>0 && error.status<500)pending=null;
+    status.textContent=error.message;start.disabled=false;
+  }
 };
 document.addEventListener('visibilitychange',resume);window.addEventListener('hashchange',resume);
-reset();hud();
+hud();
 new ResizeObserver(()=>{
   width=canvas.clientWidth;height=canvas.clientHeight;if(!width)return;
   const ratio=Math.min(devicePixelRatio,2);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);

@@ -1,7 +1,7 @@
 import { moveBetCoins, type Queryable } from '../db.ts';
 import { HttpError } from '../http.ts';
 
-type GameCode = 'slots' | 'rocket' | 'minedrop';
+type GameCode = 'slots' | 'rocket' | 'minedrop' | 'flight';
 export type Stake = { amount: number; requestId: string };
 type Status = 'pending' | 'won' | 'lost' | 'void';
 
