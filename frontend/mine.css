@@ -2,16 +2,24 @@
 .mine-header,.shaft-stats,.shaft-meter,.aim {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .mine-header {justify-content:space-between}.mine-header h2 {margin:0}
 .mine>p,.shaft-stats span,.aim {color:#d4cbdd}
-.shaft-frame {position:relative;isolation:isolate;border:2px solid #70528e;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px #0006}
-.shaft-meter {position:absolute;inset:0 0 auto;padding:10px 14px;pointer-events:none}.shaft-meter b {margin-right:auto}
-#shaft {display:block;width:100%;height:clamp(470px,67vh,660px);touch-action:pan-y}
+.shaft-frame {width:min(100%,clamp(470px,62vh,620px));margin-inline:auto;background:#100c19;position:relative;isolation:isolate;border:2px solid #70528e;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px #0006}
+.shaft-meter {position:relative;padding:10px 14px 4px;pointer-events:none}.shaft-meter b {margin-right:auto}
+#shaft {display:block;width:100%;height:clamp(460px,76vh,760px);touch-action:pan-y}
 .aim {margin-block:14px}.aim input {pointer-events:auto;flex:1;min-width:80px;accent-color:#ac76ef}.shaft-stats b {color:#c3ef96}.mine button:disabled {opacity:.55}
 
 .shaft-console { position:absolute;inset:auto 0 0;padding:2px 14px 10px;pointer-events:none }
-.shaft-console p { margin:8px 0 0; color:#d5c9df }
+.shaft-stats {position:relative;z-index:1;justify-content:space-between;padding:3px 14px 10px;font-variant-numeric:tabular-nums}
+.shaft-stats span {white-space:nowrap}
+#mine-status {position:relative;z-index:1;margin:0;padding:0 14px 8px;color:#ffb7c4;font-size:14px}
+#mine-status:empty,.shaft-console:has(input:disabled) {display:none}
+@media(max-width:520px){
+  .shaft-meter,.shaft-stats {font-size:clamp(12px,3.4vw,15px);padding-inline:8px;gap:4px 8px}
+  .shaft-meter {justify-content:space-between}
+  #mine-tool {flex-basis:100%}
+}
 
 .shaft-meter,.shaft-console { z-index:1; text-shadow:0 1px 3px #000,1px 0 2px #000,-1px 0 2px #000 }
-.shaft-frame::before { content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,#09061088,transparent 11%,transparent 73%,#090610ae); }
+.shaft-frame::before { content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,#09061088,transparent 11%,transparent 88%,#09061077); }
 #mine.account-card { background:none;border:0;box-shadow:none;padding-inline:0 }
 
 .aim { position:relative; height:42px; margin:4px 0; pointer-events:auto }
