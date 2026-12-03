@@ -151,7 +151,8 @@ export function createRound(seed, aim, count=1) {
         b.spin+=direction*(1+random()*1.5);
       }
       b.cool=.16;
-      b.hp--;depth=Math.max(depth,y+1);
+      b.hp=Math.max(0,b.hp-(block.special==='tnt'?10:1));
+      depth=Math.max(depth,y+1);
       if(block.special==='tnt')explode(col,y);
       else if(block.special==='bench'){
         block.hp=0;
