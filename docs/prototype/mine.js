@@ -1,4 +1,4 @@
-import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=bench-limit';
+import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=mine-balance';
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
@@ -7,11 +7,18 @@ import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=b
   function preview(){
     round=createRound(0,Number(el('mine-aim').value),Number(countInput.querySelector(':checked').value));
     camera=0;phase='idle';el('mine-status').textContent='';
-    updatePrice();updateHud();render();
+    showRules();updatePrice();updateHud();render();
   }
   function updatePrice(){
     el('mine-start').textContent='Бросить · '+throwCost(Number(countInput.querySelector(':checked').value)).toLocaleString('ru-RU')+' монет';
   }
+  function showRules(){
+    const {percent,hardRows,obsidianFrom,noBenchFrom,chestRow}=round;
+    el('mine-rules').textContent='На глубине '+(chestRow+1)+' м находятся сундуки. С '+obsidianFrom+' м обсидиан встречается вдвое чаще, с '+noBenchFrom+' м нет верстаков. '+
+      (hardRows?'С '+(chestRow-hardRows+1)+' м удар по породе расходует 2 HP. ':'')+
+      'За добычу начисляется '+percent+'% базовых очков с округлением общей суммы до умножения сундуком.';
+  }
+  showRules();
   countInput.onchange=preview;
   el('mine-demo-credit').onclick=()=>changeMineCoins(15500);
   let width, height, unit, request, previous, accumulator=0, roll=0;

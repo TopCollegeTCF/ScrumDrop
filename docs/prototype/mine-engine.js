@@ -10,6 +10,14 @@ export const ores = [
   ];
 export const throwCost=count=>500*(2**count-1);
 export const mineDepth=count=>25*count;
+// По числу кирок: процент базовых очков и число усиленных рядов перед сундуками.
+const balance=[
+  {percent:32,hardRows:6},
+  {percent:36,hardRows:9},
+  {percent:50,hardRows:7},
+  {percent:70,hardRows:4},
+  {percent:100,hardRows:0}
+];
 const multipliers=[2,3,4,5,6,7,8,10];
 export const blade = [[-.62,-.06],[-.52,-.23],[-.32,-.35],[-.12,-.40],[.12,-.40],[.32,-.35],[.52,-.23],[.62,-.06],[.40,-.18],[.18,-.23],[-.18,-.23],[-.40,-.18]];
 export const shaft = [[-.065,-.31],[.065,-.31],[.065,.54],[.045,.58],[-.045,.58],[-.065,.54]];
@@ -17,6 +25,13 @@ const contacts = [...blade,...shaft];
 
 export function createRound(seed, aim, count=1) {
   const chestRow=mineDepth(count)-1;
+  const {percent,hardRows}=balance[count-1];
+  const obsidianFrom=18*count, noBenchFrom=20*count;
+  let minedPoints=0;
+  function collect(block){
+    minedPoints+=ores[block.kind][3];
+    score=Math.round(minedPoints*percent/100);
+  }
   function random() {
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
     return seed/4294967296;
@@ -43,13 +58,13 @@ export function createRound(seed, aim, count=1) {
   function rowAt(y) {
     if (!rows.has(y)) rows.set(y,Array.from({length:8},()=>{
       const r=random(), richness=y/chestRow;
-      // Дополнительный обсидиан заменяет землю и камень. С 90 м суммарный шанс удваивается.
+      // Дополнительный обсидиан заменяет землю и камень. На 72% глубины суммарный шанс удваивается.
       const obsidianChance=.035*richness;
-      const extraChance=obsidianChance*(y+1>=90?3:1);
+      const extraChance=obsidianChance*(y+1>=obsidianFrom?3:1);
       const obsidian=y>=8 && (r<obsidianChance || r>=1-extraChance);
       const kind=y===0?0:obsidian?5:r<.10*richness?4:r<.31*richness?3:r<.85*richness?2:r<.78+.22*richness?1:0;
       const bonus=y>0 ? random() : 1;
-      const special=bonus<.025 ? 'tnt' : y+1<100 && bonus<.04 ? 'bench' : null;
+      const special=bonus<.025 ? 'tnt' : y+1<noBenchFrom && bonus<.04 ? 'bench' : null;
       return {kind,special,hp:special ? 1 : ores[kind][2]};
     }));
     return rows.get(y);
@@ -105,7 +120,7 @@ export function createRound(seed, aim, count=1) {
         const block=rowAt(y)[x];
         if(!block.hp)continue;
         block.hp=0;
-        if(!block.special)score+=ores[block.kind][3];
+        if(!block.special)collect(block);
         for(let i=0;i<5;i++)dust.push({x:x+random(),y:y+random(),vx:(x+.5-cx)*3,vy:(y+.5-cy)*3,life:.45,color:i%2?'#ffba52':'#ec6140'});
       }
     }
@@ -167,7 +182,8 @@ export function createRound(seed, aim, count=1) {
         b.spin+=direction*(1+random()*1.5);
       }
       b.cool=.16;
-      b.hp=Math.max(0,b.hp-(block.special==='tnt'?10:1));
+      const wear=y>=chestRow-hardRows?2:1;
+      b.hp=Math.max(0,b.hp-(block.special==='tnt'?10:wear));
       depth=Math.max(depth,y+1);
       if(block.special==='tnt')explode(col,y);
       else if(block.special==='bench'){
@@ -177,7 +193,7 @@ export function createRound(seed, aim, count=1) {
         status='Верстак! '+b.pick[0]+' кирка · прочность восстановлена.';
       }else{
         block.hp=Math.max(0,block.hp-b.pick[3]);
-        if(!block.hp)score+=ores[block.kind][3];
+        if(!block.hp)collect(block);
       }
       for(let i=0;i<6;i++)dust.push({x:px,y:py,vx:(random()-.5)*3,vy:-random()*3,life:.36,color:ores[block.kind][1]});
       break;
@@ -189,7 +205,7 @@ export function createRound(seed, aim, count=1) {
   }
 
   return {
-    tools, chestRow, dust, chests, rowAt,
+    tools, chestRow, dust, chests, rowAt, percent, hardRows, obsidianFrom, noBenchFrom,
     get opened(){return opened},
     get score(){return score}, get depth(){return depth}, get done(){return done}, get status(){return status},
     step(){
