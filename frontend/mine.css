@@ -10,6 +10,7 @@
 .shaft-console { position:absolute;inset:auto 0 0;padding:2px 14px 10px;pointer-events:none }
 .shaft-stats {position:relative;z-index:1;justify-content:space-between;padding:3px 14px 10px;font-variant-numeric:tabular-nums}
 .shaft-stats span {white-space:nowrap}
+.depth-chest {width:1.35em;height:auto;vertical-align:middle;margin-right:5px;transform:translateY(-1px)}
 #mine-status {position:relative;z-index:1;margin:0;padding:0 14px 8px;color:#ffb7c4;font-size:14px}
 #mine-status:empty,.shaft-console:has(input:disabled) {display:none}
 @media(max-width:520px){
