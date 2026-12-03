@@ -37,9 +37,11 @@ function extendRoute(){
     nextColumn+=10;
     const center=x<160 ? 36 : Math.max(19,plane.y*.65+13);
     const base=center-13+Math.random()*10;
+    const emptyLane=Math.floor(Math.random()*3);
     for(let lane=0;lane<3;lane++){
+      if(lane===emptyLane)continue;
       const y=base+lane*10;
-      if(y<6 || (lane!==2 && Math.random()<.13) || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
+      if(y<6 || (lane===0 && Math.random()<.25) || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
       const fork=Math.random()<.30;
       if(!fork && Math.random()<.25){
         rings.push({x,y,extra:100+Math.floor(Math.random()*201)});
