@@ -69,6 +69,19 @@ dialog{width:min(390px,90vw);padding:24px;border-radius:22px;text-align:center;b
 #upgrade-item { max-width:100%; background:#15101b; color:inherit; border:1px solid #544164; border-radius:10px; padding:11px; font:inherit }
 #upgrade-empty a { color:#c697ff; text-decoration:underline }
 .top-up { margin-top:10px; padding:5px 8px; font-size:.875rem }
+#top-up {
+  min-height:40px; padding:8px 15px; border-radius:9px;
+  color:#0b230d; font-weight:750; cursor:pointer;
+  background:linear-gradient(180deg,#b2ff76,#78e848);
+  border:1px solid #d5ffad;
+  box-shadow:0 0 0 2px #295c1d,0 0 0 3px #82fb4d,0 0 15px #76ff4459;
+  transition:box-shadow .18s,filter .18s;
+}
+#top-up::before {content:"";width:12px;height:12px;background:linear-gradient(currentColor 0 0) center/100% 2px no-repeat,linear-gradient(currentColor 0 0) center/2px 100% no-repeat}
+#top-up:hover {filter:brightness(1.08);box-shadow:0 0 0 2px #295c1d,0 0 0 3px #afff77,0 0 21px #76ff448c}
+#top-up:focus-visible {outline:2px solid #eee4ff;outline-offset:6px}
+#top-up:active {filter:brightness(.9)}
+@media(max-width:400px){#top-up {padding-inline:7px;gap:4px;font-size:13px}#top-up::before {display:none}}
 .avatars { padding:0; margin:24px 0 0; border:0 }
 .avatars legend { margin-bottom:8px }
 #avatar-options { display:flex; gap:9px; flex-wrap:wrap }
