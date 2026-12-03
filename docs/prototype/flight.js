@@ -31,25 +31,22 @@ function extendRoute(){
   while(ships.at(-1)<plane.x+180)ships.push(ships.at(-1)+deckLength+50+Math.random()*145);
   while(rings.length && rings[0].x<plane.x-80)rings.shift();
   if(nextColumn>=plane.x+145)return;
-  // Несколько высот на каждом участке, с просветами между значками.
+  // На каждом участке выбираем одну случайную высоту.
   while(nextColumn<plane.x+145){
     const x=nextColumn;
     nextColumn+=10;
     const center=x<160 ? 36 : Math.max(19,plane.y*.65+13);
     const base=center-13+Math.random()*10;
-    const emptyLane=Math.floor(Math.random()*3);
-    for(let lane=0;lane<3;lane++){
-      if(lane===emptyLane)continue;
-      const y=base+lane*10;
-      if(y<6 || (lane===0 && Math.random()<.25) || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
-      const fork=Math.random()<.30;
-      if(!fork && Math.random()<.25){
-        rings.push({x,y,extra:100+Math.floor(Math.random()*201)});
-        continue;
-      }
-      const values=fork?[2,2,3]:[2,2,3,5];
-      rings.push({x,y,fork,value:values[Math.floor(Math.random()*values.length)]});
+    const lane=x===80 ? 1 : Math.floor(Math.random()*3);
+    const y=base+lane*10;
+    if(y<6 || (lane===0 && Math.random()<.25) || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
+    const fork=Math.random()<.30;
+    if(!fork && Math.random()<.25){
+      rings.push({x,y,extra:100+Math.floor(Math.random()*201)});
+      continue;
     }
+    const values=fork?[2,2,3]:[2,2,3,5];
+    rings.push({x,y,fork,value:values[Math.floor(Math.random()*values.length)]});
   }
   rings.sort((a,b)=>a.x-b.x);
  }
