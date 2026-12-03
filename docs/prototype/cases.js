@@ -1,3 +1,10 @@
+const siteHeader = document.querySelector('body > header');
+function updateHeaderOffset() {
+  document.documentElement.style.scrollPaddingTop = siteHeader.offsetHeight + 'px';
+}
+updateHeaderOffset();
+new ResizeObserver(updateHeaderOffset).observe(siteHeader);
+
 const catalog = [
   ['Орбита','Звезда'], ['Листопад','Лист'], ['Аметист','Жеода'], ['Импульс','Молния'],
   ['Луна','Полумесяц'], ['Призма','Спектр'], ['Кассета','Микстейп'], ['Флора','Спора'],
