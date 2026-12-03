@@ -6,37 +6,54 @@ const step=1/120, clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const deckHeight=6, deckLength=80;
 const saved=document.querySelector('#flight-saved');
 const savedKey='scrumdrop-flight-saved-v1';
-let deckStart, deckEnd, result=null;
+let ships, nextColumn, result=null;
 function showSaved(){
   saved.textContent='Сохранено: '+Number(localStorage.getItem(savedKey)||0).toLocaleString('ru-RU');
 }
 showSaved();
 window.addEventListener('storage',event=>{if(event.key===savedKey)showSaved()});
 let launchSpeed, penalty=false;
+const trail=[];
+const viewHeight=49;
 let plane, rings, active=false, frame=0, last, remainder=0;
 let width=0,height=0,scale=1, ceiling=0, bonus=0, segment=0, flash=0, time=0;
 function reset(launch=false){
-  deckStart=launch?260+Math.floor(Math.random()*151):Infinity;
-  deckEnd=deckStart+deckLength;
+  ships=[105+Math.random()*100];nextColumn=13;
   result=null;
-  launchSpeed=launch?20+Math.floor(Math.random()*13):25;
+  launchSpeed=launch?33+Math.floor(Math.random()*15):40;
   plane={x:0,y:7,vx:launchSpeed,vy:launchSpeed*.26,pitch:.35,turn:0};
-  rings=[{x:36,y:19+(Math.random()-.5)*14,value:2}];
-  for(let x=72;x<=252;x+=36){
-    const fork=x%72===0;
-    const y=(x===72 ? 35 : x===252 ? 36 : 41)+(Math.random()-.5)*18;
-    const values=fork?[2,3]:[2,3,5];
-    rings.push({x,y,fork,value:values[Math.floor(Math.random()*values.length)]});
-  }
-  bonus=segment=flash=time=remainder=0;ceiling=68;penalty=false;
+  rings=[];trail.length=0;
+  extendRoute();
+  bonus=segment=flash=time=remainder=0;ceiling=viewHeight-7;penalty=false;
 }
+function extendRoute(){
+  while(ships[0]+deckLength<plane.x-80)ships.shift();
+  while(ships.at(-1)<plane.x+180)ships.push(ships.at(-1)+deckLength+50+Math.random()*145);
+  while(rings.length && rings[0].x<plane.x-80)rings.shift();
+  if(nextColumn>=plane.x+145)return;
+  // Несколько высот на каждом участке, с просветами между значками.
+  while(nextColumn<plane.x+145){
+    const x=nextColumn;
+    nextColumn+=8+Math.random()*5;
+    const center=x<90 ? 8+x*.34 : Math.max(19,plane.y*.65+13);
+    const base=center-16+Math.random()*7;
+    for(let lane=0;lane<4;lane++){
+      const y=base+lane*9+Math.random()*2;
+      if(y<6 || Math.random()<.13 || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
+      const fork=Math.random()<.46;
+      const values=fork?[2,2,3]:[2,2,3,5];
+      rings.push({x:x+Math.random()*3,y,fork,value:values[Math.floor(Math.random()*values.length)]});
+    }
+  }
+  rings.sort((a,b)=>a.x-b.x);
+ }
 function points(){return Math.floor(plane.x)+bonus}
 function hud(){
-  if(!active)distance.textContent='Дистанция · '+Math.floor(plane.x)+' м';
-  else if(plane.x<deckStart)distance.textContent='До палубы '+Math.ceil(deckStart-plane.x)+' м';
-  else if(plane.x<=deckEnd)distance.textContent='Палуба · '+Math.ceil(deckEnd-plane.x)+' м';
-  else distance.textContent='За палубой';
-  if(active && plane.x>=deckStart-75 && flash===0)status.textContent=plane.x>deckEnd?'Самолёт перелетел корабль':'Заход на посадку';
+  const deckStart=ships.find(x=>x+deckLength>=plane.x);
+  distance.textContent='Дистанция · '+Math.floor(plane.x)+' м';
+  if(active && flash===0 && time>1.2){
+    status.textContent=plane.x>=deckStart?'Под самолётом палуба':'До следующего корабля '+Math.ceil(deckStart-plane.x)+' м';
+  }
   score.textContent=(result??points())+' очков';
 }
 function finish(landed){
@@ -53,39 +70,49 @@ function finish(landed){
 }
 function advance(dt){
   const p=plane, speed=Math.hypot(p.vx,p.vy), path=Math.atan2(p.vy,p.vx);
-  // После старта самолёт набирает высоту, выравнивается и планирует к палубе.
-  const target=p.x<75 ? .39 : p.x<210 ? .015 : -.30;
+  // Высоту после взлёта определяют скорость и импульсы от предметов.
+  const target=p.x<71 ? .34 : -.065;
   p.turn+=((target-p.pitch)*8-p.turn*4)*dt;
   p.pitch+=p.turn*dt;
   const alpha=clamp(p.pitch-path,-.8,.8);
   // При большом угле атаки поток срывается: подъёмная сила падает, сопротивление растёт.
   const stall=clamp((Math.abs(alpha)-.29)/.42,0,1);
-  const lift=.034*speed*speed*(.37+3.1*alpha)*(1-.74*stall);
-  const drag=speed*speed*(.0065+.022*alpha*alpha+.032*stall);
-  p.vx+=(5.6*Math.cos(p.pitch)-drag*p.vx/speed-lift*p.vy/speed)*dt;
-  p.vy+=(5.6*Math.sin(p.pitch)-drag*p.vy/speed+lift*p.vx/speed-9.81)*dt;
+  const lift=.016*speed*speed*(.37+3.1*alpha)*(1-.74*stall);
+  const drag=speed*speed*(.005+.022*alpha*alpha+.032*stall);
+  p.vx+=(9*Math.cos(p.pitch)-drag*p.vx/speed-lift*p.vy/speed)*dt;
+  p.vy+=(9*Math.sin(p.pitch)-drag*p.vy/speed+lift*p.vx/speed-9.81)*dt;
   p.vx=Math.max(3,p.vx);
   const oldX=p.x,oldY=p.y;
   p.x+=p.vx*dt;p.y+=p.vy*dt;time+=dt;flash=Math.max(0,flash-dt);
-  const ring=rings[0];
-  if(ring && oldX<ring.x && p.x>=ring.x){
+  extendRoute();
+  for(const ring of rings){
+    if(ring.x>p.x)break;
+    if(ring.x<=oldX)continue;
     const crossing=oldY+(p.y-oldY)*(ring.x-oldX)/(p.x-oldX);
-    if(Math.abs(crossing-ring.y)<=5){
+    if(Math.abs(crossing-ring.y)<=2.6){
       penalty=Boolean(ring.fork);
       if(penalty){
         bonus=Math.floor(points()/ring.value)-Math.floor(p.x);
-        p.vy=Math.min(-4,p.vy-5-2*ring.value);
+        p.vy=clamp(p.vy*.28-19-4*ring.value,-39,-20);
         status.textContent='Вилы ÷'+ring.value+' · потеря высоты!';
       }else{
         bonus+=Math.floor((ring.x-segment)*(ring.value-1));
-        p.vy+=4+1.6*ring.value;
+        p.vy=clamp(p.vy*.28+16+3*ring.value,18,38);
         status.textContent='Кольцо ×'+ring.value+' · подъём!';
       }
-      segment=ring.x;flash=.65;
+      p.pitch=Math.atan2(p.vy,p.vx)*.48;
+      p.turn=0;
+      segment=ring.x;flash=.42;ring.collected=true;
     }
-    rings.shift();
   }
-  ceiling=Math.max(68,p.y+18);
+  if(!trail.length || time-trail.at(-1).t>=.025){
+    trail.push({x:p.x,y:p.y,t:time,color:flash>0?(penalty?'#ff727f':'#b8ff83'):'#e9ddff'});
+    if(trail.length>22)trail.shift();
+  }
+  const follow=Math.max(viewHeight-7,p.y+viewHeight*.52+p.vy*.09);
+  ceiling+=(follow-ceiling)*(1-Math.exp(-8*dt));
+  const deckStart=ships.find(x=>x+deckLength>=oldX);
+  const deckEnd=deckStart+deckLength;
   const contact=deckHeight+1;
   if(oldY>=contact && p.y<contact){
     const x=oldX+(p.x-oldX)*(oldY-contact)/(oldY-p.y);
@@ -110,8 +137,13 @@ function draw(){
   const sky=ctx.createLinearGradient(0,0,0,height);
   sky.addColorStop(0,'#1c1539');sky.addColorStop(.64,'#73558d');sky.addColorStop(1,'#e3a58f');
   ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
-  scale=height/(ceiling+10);
-  const ground=ceiling*scale, sx=width*.24;
+  scale=height/viewHeight;
+  const ground=ceiling*scale, sx=width*.29;
+  ctx.fillStyle='#e5d6ff77';
+  for(let i=0;i<40;i++){
+    const x=((i*137-plane.x*scale*.18)%width+width)%width;
+    ctx.fillRect(x,(i*71+ground*.17)%height,2,1.5);
+  }
   ctx.fillStyle='#ffdbab';ctx.beginPath();ctx.arc(width*.73,height*.29,height*.094,0,Math.PI*2);ctx.fill();
   for(let layer=0;layer<3;layer++){
     const pts=[[0,height]];
@@ -122,23 +154,24 @@ function draw(){
     }
     pts.push([width+3,height]);poly(pts,['#756287','#554669','#312941'][layer]);
   }
-  const sea=ctx.createLinearGradient(0,ground,0,height);
+  const sea=ctx.createLinearGradient(0,ground,0,ground+7*scale);
   sea.addColorStop(0,'#5288a1');sea.addColorStop(1,'#162446');
   ctx.fillStyle=sea;ctx.fillRect(0,ground,width,height-ground);
-  for(let i=0;i<65;i++){
+  for(let i=0;ground<height && i<65;i++){
     const x=((i*137-plane.x*scale*.7-time*6)%width+width)%width;
     ctx.fillStyle=i%4?'#a4dfee70':'#ffddae95';
-    ctx.fillRect(x,ground+3+(i*31)%(height-ground-2),6+i%15,1.5);
+    ctx.fillRect(x,ground+3+(i*31)%(7*scale-2),6+i%15,1.5);
   }
   const runwayEnd=sx+(5-plane.x)*scale;
   if(runwayEnd>0){
     ctx.fillStyle='#29283e';ctx.fillRect(0,ground-deckHeight*scale,runwayEnd,deckHeight*scale);
     ctx.fillStyle='#c2ff86';ctx.fillRect(0,ground-deckHeight*scale,runwayEnd,2);
   }
-  const shipX=sx+(deckStart-plane.x)*scale;
-  if(shipX<width){
+  for(const deckStart of ships){
+    const shipX=sx+(deckStart-plane.x)*scale;
+    if(shipX>=width || shipX+deckLength*scale<0)continue;
     ctx.save();ctx.translate(shipX,ground);ctx.scale(scale,scale);
-    const length=deckEnd-deckStart;
+    const length=deckLength;
     poly([[0,-6],[length,-6],[length-5,.5],[3,.5]],'#192336');
     ctx.fillStyle='#aa5c69';ctx.fillRect(4,-1,length-10,1);
     ctx.fillStyle='#464961';ctx.fillRect(length-12,-11,9,5);
@@ -153,26 +186,28 @@ function draw(){
   }
   for(const r of rings){
     const x=sx+(r.x-plane.x)*scale,y=ground-r.y*scale;
-    if(x>width+30||x< -30)continue;
-    ctx.save();ctx.translate(x,y);ctx.strokeStyle=r.value===5?'#ffcf85':r.value===3?'#d9b3ff':'#bcfb80';
-    ctx.lineWidth=Math.max(2,.55*scale);ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=6;
+    if(r.collected || x>width+24 || x< -24 || y< -24 || y>height+24)continue;
+    ctx.save();ctx.translate(x,y);
+    const radius=clamp(scale*1.75,10,15);
+    const color=r.fork?'#ff798d':r.value===5?'#ffcf85':r.value===3?'#d9b3ff':'#bcfb80';
+    ctx.lineWidth=1.7;ctx.strokeStyle=color;ctx.fillStyle=r.fork?'#481931':'#201a31';
+    ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
     if(r.fork){
-      ctx.strokeStyle='#ff707e';ctx.shadowColor='#e6436a';ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(0,4);ctx.lineTo(0,5*scale);
-      for(const side of [-1,0,1]){
-        const forkX=side*2.6*scale;
-        ctx.moveTo(0,4);ctx.lineTo(forkX,-scale);ctx.lineTo(forkX,-5*scale);
-      }
-      ctx.stroke();ctx.shadowBlur=0;
-      ctx.fillStyle='#4e172d';ctx.fillRect(-3.4*scale,0,6.8*scale,4.2*scale);
-      ctx.fillStyle='#ffb1b9';ctx.font='bold '+Math.max(11,3*scale)+'px system-ui';
-      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('÷'+r.value,0,2*scale);
-      ctx.restore();continue;
+      ctx.beginPath();ctx.moveTo(-6,-radius-5);ctx.lineTo(-6,-radius+1);
+      ctx.lineTo(6,-radius+1);ctx.lineTo(6,-radius-5);
+      ctx.moveTo(0,-radius-6);ctx.lineTo(0,-radius);ctx.stroke();
     }
-    ctx.beginPath();ctx.ellipse(0,0,3.8*scale,5.5*scale,0,0,Math.PI*2);ctx.stroke();
-    ctx.shadowBlur=0;ctx.fillStyle='#201a31';ctx.fill();ctx.fillStyle=ctx.strokeStyle;
-    ctx.font='bold '+Math.max(10,2.7*scale)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('×'+r.value,0,0);ctx.restore();
+    ctx.fillStyle=color;ctx.font='bold '+Math.max(11,radius*.96)+'px system-ui';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText((r.fork?'÷':'×')+r.value,0,0);
+    ctx.restore();
   }
+  ctx.save();
+  for(const dot of trail){
+    ctx.globalAlpha=Math.max(0,.75-(time-dot.t)*1.5);
+    ctx.fillStyle=dot.color;ctx.beginPath();
+    ctx.arc(sx+(dot.x-plane.x)*scale,ground-dot.y*scale,scale*.25,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
   ctx.save();ctx.translate(sx,ground-plane.y*scale);ctx.rotate(-plane.pitch);ctx.scale(scale,scale);
   if(flash>0){ctx.strokeStyle=(penalty?'rgba(255,85,115,':'rgba(193,255,124,')+flash+')';ctx.lineWidth=.55;ctx.beginPath();ctx.moveTo(-4,0);ctx.lineTo(-11,1.3);ctx.stroke()}
   poly([[-4.8,-.4],[-5.7,-2.5],[-4.3,-2.6],[-2.8,-.65],[1,-.8],[3.6,-.35],[4,.3],[2.5,.7],[-2,.55],[-5,.1]],'#e6ded6');
@@ -201,5 +236,5 @@ reset();hud();
 new ResizeObserver(()=>{
   width=canvas.clientWidth;height=canvas.clientHeight;if(!width)return;
   const ratio=Math.min(devicePixelRatio,2);canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
-  ctx.setTransform(ratio,0,0,ratio,0,0);scale=height/78;draw();
+  ctx.setTransform(ratio,0,0,ratio,0,0);draw();
 }).observe(canvas);
