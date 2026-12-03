@@ -48,7 +48,7 @@ export function createRound(seed, aim, count=1) {
       const obsidian=(y>=8 && r<obsidianChance) || (y+1>=90 && r>=1-obsidianChance);
       const kind=y===0?0:obsidian?5:r<.10*richness?4:r<.31*richness?3:r<.85*richness?2:r<.78+.22*richness?1:0;
       const bonus=y>0 ? random() : 1;
-      const special=bonus<.025 ? 'tnt' : bonus<.04 ? 'bench' : null;
+      const special=bonus<.025 ? 'tnt' : bonus<.0475 ? 'bench' : null;
       return {kind,special,hp:special ? 1 : ores[kind][2]};
     }));
     return rows.get(y);

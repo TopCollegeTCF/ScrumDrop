@@ -1,4 +1,4 @@
-import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=blast';
+import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.mjs?v=bench225';
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
