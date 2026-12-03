@@ -1,0 +1,15 @@
+# Разработка на своём компьютере: PostgreSQL и Redis в Docker, сервер — npm run dev.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+#   cd server && npm run dev          — сайт на http://localhost:3000
+#
+# Этот файл только открывает порты базы и Redis для сервера, запущенного вне Docker.
+
+services:
+  postgres:
+    ports:
+      # Если 5432 уже занят, замените на "5433:5432" и поправьте DATABASE_URL.
+      - "5432:5432"
+  redis:
+    ports:
+      - "6379:6379"
