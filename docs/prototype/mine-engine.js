@@ -45,7 +45,7 @@ export function createRound(seed, aim, count=1) {
       const r=random(), richness=y/chestRow;
       const kind=y===0?0:y>=8 && r<.035*richness?5:r<.10*richness?4:r<.31*richness?3:r<.85*richness?2:r<.78+.22*richness?1:0;
       const bonus=y>0 ? random() : 1;
-      const special=bonus<.025 ? 'tnt' : bonus<.04 ? 'bench' : null;
+      const special=bonus<.025 ? 'tnt' : bonus<.03505 ? 'bench' : null;
       return {kind,special,hp:special ? 1 : ores[kind][2]};
     }));
     return rows.get(y);
