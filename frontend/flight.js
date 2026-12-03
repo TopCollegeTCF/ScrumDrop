@@ -38,8 +38,13 @@ function extendRoute(){
     const center=x<160 ? 36 : Math.max(19,plane.y*.65+13);
     const base=center-13+Math.random()*10;
     const lane=x===80 ? 1 : Math.floor(Math.random()*3);
-    const y=base+lane*10;
-    if(y<6 || (lane===0 && Math.random()<.25) || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
+    const heightRoll=base+lane*10;
+    const floor=ships.some(start=>x>=start-4 && x<=start+deckLength) ? 16 : 6;
+    if((lane===0 && Math.random()<.25) || heightRoll<floor)continue;
+    // Расширяем диапазон высот, сохраняя просвет над водой и палубой.
+    const low=Math.max(floor,center-13);
+    const bottom=Math.max(floor,center-20);
+    const y=bottom+(heightRoll-low)/(center+17-low)*(center+23-bottom);
     const fork=Math.random()<.30;
     if(!fork && Math.random()<.25){
       rings.push({x,y,extra:100+Math.floor(Math.random()*201)});
@@ -99,7 +104,7 @@ function advance(dt){
         const slowdown=ring.value===3?30:20;
         p.vx*=1-slowdown/100;
         p.vy=clamp(p.vy*.28-19-4*ring.value,-39,-20);
-        status.textContent='Вилы ÷'+ring.value+' · скорость −'+slowdown+'%';
+        status.textContent='Штраф ÷'+ring.value+' · скорость −'+slowdown+'%';
       }else if(ring.extra){
         bonus+=ring.extra;
         p.vy=clamp(p.vy*.28+22,18,38);
@@ -148,7 +153,7 @@ function draw(){
   const sky=ctx.createLinearGradient(0,0,0,height);
   sky.addColorStop(0,'#1c1539');sky.addColorStop(.64,'#73558d');sky.addColorStop(1,'#e3a58f');
   ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
-  scale=height/viewHeight;
+  scale=Math.min(height/viewHeight,(height-76)/(viewHeight-7));
   const ground=ceiling*scale, sx=width*.29;
   ctx.fillStyle='#e5d6ff77';
   for(let i=0;i<40;i++){
