@@ -1,5 +1,5 @@
 :root{--case-surface:linear-gradient(150deg,#15101f,#08070b 58%,#131019) padding-box,linear-gradient(135deg,#6f567f,#292330 42%,#433250 82%,#7856a0) border-box}
-*{box-sizing:border-box}html{color-scheme:dark;scroll-behavior:smooth}body{margin:0;background:#030304;color:#f5f3f8;font:16px/1.5 "Segoe UI",system-ui,sans-serif}a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}.wrap,.bar{width:min(1440px,90%);margin-inline:auto}body>header{position:sticky;top:0;z-index:10;border-bottom:1px solid #242029;background:#060507}.bar{height:72px;display:flex;align-items:center;gap:45px}.brand{font-size:1.5rem;font-weight:750;letter-spacing:-.07em}.brand span{color:#a884ff}nav{display:flex;gap:24px;color:#c7c1cd}.wallet{margin-left:auto;background:#131216;border:1px solid #302d35;border-radius:30px;padding:6px 15px}.wallet i{color:#8de532;font-style:normal}
+*{box-sizing:border-box}html{color-scheme:dark;scroll-behavior:smooth}body{margin:0;background:#030304;color:#f5f3f8;font:16px/1.5 "Segoe UI",system-ui,sans-serif}a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}.wrap,.bar{width:min(1440px,90%);margin-inline:auto}body>header{position:sticky;top:0;z-index:10;border-bottom:1px solid #242029;background:#060507}.bar{height:72px;display:flex;align-items:center;gap:45px}.brand{display:flex;align-items:center;flex:none;min-height:44px;font-size:1.5rem;font-weight:750;letter-spacing:-.07em}.brand span{color:#a884ff}nav{display:flex;gap:24px;color:#c7c1cd}.wallet{margin-left:auto;background:#131216;border:1px solid #302d35;border-radius:30px;padding:6px 15px}.wallet i{color:#8de532;font-style:normal}
 .hero{position:relative;isolation:isolate;display:grid;align-items:center;min-height:max(415px, calc(100svh - 73px));overflow:hidden;background:#030304}.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.intro{padding-block:48px}.hero h1{font-size:clamp(3.8rem,7.8vw,8.5rem);font-weight:650;letter-spacing:-.078em;line-height:.92;margin:0 0 32px}.hero em{display:inline-block;padding-inline-end:.15em;font-style:normal;color:#ba9af3}.cta{display:inline-block;font-weight:650;border:0;color:#171222;background:#f0ebf9;border-radius:30px;padding:12px 24px}.cta:hover{background:#dbcafa}
 .shelf{padding-block:24px 64px}h2{font-size:clamp(1.5rem,2.7vw,2.4rem);line-height:1.15;letter-spacing:-.055em;margin:0 0 23px}#cases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:17px;perspective:1300px}
 .case{position:relative;isolation:isolate;display:grid;justify-items:center;min-width:0;border:1px solid transparent;border-radius:18px;padding:8px 9px 18px;color:#ebe8f2;background:var(--case-surface);box-shadow:inset 0 1px 0 #ffffff0b;transform:perspective(680px) translateY(var(--lift,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .24s ease-out,box-shadow .3s}
@@ -216,4 +216,32 @@ button:disabled { opacity:.6; cursor:progress }
 @media(max-width:540px){
   .game-picker {width:100%;gap:3px}
   .game-picker button {flex:1;flex-direction:column;gap:4px;padding:7px 1px;font-size:13px}
+}
+
+.brand img {display:block;width:76px;height:44px;object-fit:cover;mix-blend-mode:lighten}
+@media(max-width:540px){
+  .brand {font-size:clamp(.875rem,4.4vw,1.1rem)}
+  .brand img {width:clamp(34px,11vw,48px);height:auto}
+  .bar .wallet,.bar .profile-link {padding-inline:7px;font-size:clamp(.8rem,3.8vw,.88rem)}
+}
+@media(min-width:1331px) and (max-width:1600px){
+  .bar {gap:12px}
+  .bar .main-nav a {padding-inline:9px}
+}
+@media(min-width:541px) and (max-width:850px){
+  .bar .main-nav a {padding-inline:5px;gap:4px;font-size:.84rem}
+}
+@media(max-width:700px){
+  .bar .main-nav .nav-icon {display:none}
+}
+@media(max-width:540px){
+  body .bar .main-nav {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bar {gap:6px}
+  .bar .wallet {gap:4px}
+  .bar #balance-unit {display:none}
+  .bar .admin-link-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media(max-width:440px){
+  .bar .wallet:not([hidden]) + .profile-link #profile-link-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .bar .profile-link {min-height:34px}
 }
