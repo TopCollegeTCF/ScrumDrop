@@ -18,7 +18,7 @@ const viewHeight=49;
 let plane, rings, active=false, frame=0, last, remainder=0;
 let width=0,height=0,scale=1, ceiling=0, bonus=0, segment=0, flash=0, time=0;
 function reset(launch=false){
-  ships=[105+Math.random()*100];nextColumn=13;
+  ships=[105+Math.random()*100];nextColumn=100;
   result=null;
   launchSpeed=launch?33+Math.floor(Math.random()*15):40;
   plane={x:0,y:7,vx:launchSpeed,vy:launchSpeed*.26,pitch:.35,turn:0};
@@ -34,15 +34,15 @@ function extendRoute(){
   // Несколько высот на каждом участке, с просветами между значками.
   while(nextColumn<plane.x+145){
     const x=nextColumn;
-    nextColumn+=8+Math.random()*5;
-    const center=x<90 ? 8+x*.34 : Math.max(19,plane.y*.65+13);
-    const base=center-16+Math.random()*7;
-    for(let lane=0;lane<4;lane++){
-      const y=base+lane*9+Math.random()*2;
-      if(y<6 || Math.random()<.13 || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
+    nextColumn+=17+Math.random()*8;
+    const center=x<160 ? 36 : Math.max(19,plane.y*.65+13);
+    const base=center-22+Math.random()*12;
+    for(let lane=0;lane<3;lane++){
+      const y=base+lane*15+Math.random()*3;
+      if(y<6 || (x>100 && Math.random()<.13) || (y<16 && ships.some(start=>x>=start-4 && x<=start+deckLength)))continue;
       const fork=Math.random()<.46;
       const values=fork?[2,2,3]:[2,2,3,5];
-      rings.push({x:x+Math.random()*3,y,fork,value:values[Math.floor(Math.random()*values.length)]});
+      rings.push({x:x===100 ? x : x+Math.random()*5,y,fork,value:values[Math.floor(Math.random()*values.length)]});
     }
   }
   rings.sort((a,b)=>a.x-b.x);
