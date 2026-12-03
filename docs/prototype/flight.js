@@ -5,13 +5,8 @@ const distance=document.querySelector('#flight-distance'), score=document.queryS
 const step=1/120, clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const runwayHeight=6, deckHeight=4.5, deckLength=80;
 const saved=document.querySelector('#flight-saved');
-const savedKey='scrumdrop-flight-saved-v1';
+const launchCost=300;
 let ships, nextColumn, result=null;
-function showSaved(){
-  saved.textContent='Сохранено: '+Number(localStorage.getItem(savedKey)||0).toLocaleString('ru-RU');
-}
-showSaved();
-window.addEventListener('storage',event=>{if(event.key===savedKey)showSaved()});
 let launchSpeed, penalty=false;
 const trail=[];
 const viewHeight=49;
@@ -64,16 +59,27 @@ function hud(){
   }
   score.textContent=(result??points())+' очков';
 }
-function finish(landed){
-  active=false;start.disabled=false;start.textContent='Ещё полёт';
+async function finish(landed){
+  active=false;
   result=landed?points():0;
-  if(landed){
-    const total=Number(localStorage.getItem(savedKey)||0)+result;
-    localStorage.setItem(savedKey,String(total));
-    showSaved();
-    status.textContent='Посадка на корабль! Сохранено очков за полёт: '+result+'.';
-  }else{
-    status.textContent='Самолёт упал в воду. Потеряно очков за полёт: '+points()+'.';
+  try{
+    if(landed){
+      if(!await changeMineCoins(result))throw new Error('Не удалось начислить монеты.');
+      saved.textContent='Награда: +'+result;
+      status.textContent='Посадка на корабль! Начислено монет: '+result+'.';
+    }else{
+      status.textContent='Падение в воду. Потеряно очков: '+points()+'.';
+    }
+  }catch(error){
+    autoFlight.checked=false;
+    status.textContent=error.message;
+  }finally{
+    start.disabled=false;start.textContent='Ещё полёт · '+launchCost+' монет';
+    if(autoFlight.checked && balance()<launchCost){
+      autoFlight.checked=false;
+      status.textContent+=' Для следующего полёта нужно 300 монет.';
+    }
+    scheduleAuto();
   }
 }
 function advance(dt){
@@ -243,12 +249,37 @@ function tick(t){
   while(remainder>=step&&active){advance(step);remainder-=step}
   hud();draw();if(active)frame=requestAnimationFrame(tick);
 }
+const autoFlight=document.querySelector('#flight-auto');
+let autoTimer;
+autoFlight.checked=false;
+function canRepeat(){
+  return autoFlight.checked && !start.disabled && !document.hidden && location.hash==='#games';
+}
+function scheduleAuto(){
+  clearTimeout(autoTimer);
+  if(canRepeat())autoTimer=setTimeout(()=>{if(canRepeat())start.click()},1000);
+}
+autoFlight.onchange=()=>{
+  clearTimeout(autoTimer);
+  if(canRepeat())start.click();
+};
 function resume(){
+  scheduleAuto();
   cancelAnimationFrame(frame);last=undefined;
   if(active&&!document.hidden&&location.hash==='#games')frame=requestAnimationFrame(tick);
 }
-start.onclick=()=>{
-  reset(true);active=true;start.disabled=true;status.textContent='Скорость запуска · '+launchSpeed+' м/с';hud();draw();
+start.onclick=async()=>{
+  if(start.disabled)return;
+  clearTimeout(autoTimer);
+  start.disabled=true;
+  try{
+    if(!await changeMineCoins(-launchCost))throw new Error('Недостаточно монет. Для полёта нужно 300.');
+  }catch(error){
+    autoFlight.checked=false;
+    status.textContent=error.message;start.disabled=false;return;
+  }
+  saved.textContent='Награда: 0';
+  reset(true);active=true;status.textContent='Скорость запуска · '+launchSpeed+' м/с';hud();draw();
   resume();
 };
 document.addEventListener('visibilitychange',resume);window.addEventListener('hashchange',resume);
