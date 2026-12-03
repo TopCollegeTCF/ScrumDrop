@@ -1,4 +1,4 @@
-import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=obsidian2x';
+import {createRound,picks,ores,throwCost,blade,shaft} from './mine-engine.js?v=bench-limit';
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('shaft'), ctx = canvas.getContext('2d');
