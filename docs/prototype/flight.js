@@ -212,11 +212,6 @@ function draw(){
     const color=r.fork?'#ff798d':r.value===5?'#ffcf85':r.value===3?'#d9b3ff':'#bcfb80';
     ctx.lineWidth=1.7;ctx.strokeStyle=color;ctx.fillStyle=r.fork?'#481931':'#201a31';
     ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
-    if(r.fork){
-      ctx.beginPath();ctx.moveTo(-6,-radius-5);ctx.lineTo(-6,-radius+1);
-      ctx.lineTo(6,-radius+1);ctx.lineTo(6,-radius-5);
-      ctx.moveTo(0,-radius-6);ctx.lineTo(0,-radius);ctx.stroke();
-    }
     ctx.fillStyle=color;ctx.font='bold '+Math.max(11,radius*.96)+'px system-ui';
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText((r.fork?'÷':'×')+r.value,0,0);
     ctx.restore();
