@@ -3,7 +3,7 @@ const canvas=document.querySelector('#flight-sky'), ctx=canvas.getContext('2d');
 const start=document.querySelector('#flight-start'), status=document.querySelector('#flight-status');
 const distance=document.querySelector('#flight-distance'), score=document.querySelector('#flight-score');
 const step=1/120, clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-const deckHeight=6, deckLength=80;
+const runwayHeight=6, deckHeight=4.5, deckLength=80;
 const saved=document.querySelector('#flight-saved');
 const savedKey='scrumdrop-flight-saved-v1';
 let ships, nextColumn, result=null;
@@ -116,8 +116,10 @@ function advance(dt){
   const deckStart=ships.find(x=>x+deckLength>=oldX);
   const deckEnd=deckStart+deckLength;
   const contact=deckHeight+1;
-  if(oldY>=contact && p.y<contact){
-    const x=oldX+(p.x-oldX)*(oldY-contact)/(oldY-p.y);
+  // Колёса могут зацепить край палубы при небольшом недолёте по высоте.
+  const atEdge=oldX<deckStart && p.x>=deckStart && p.vy<=0 && p.y>=contact-1.5 && p.y<=contact;
+  if(atEdge || (oldY>=contact && p.y<contact)){
+    const x=atEdge ? deckStart : oldX+(p.x-oldX)*(oldY-contact)/(oldY-p.y);
     if(x>=deckStart && x<=deckEnd){
       p.x=x;p.y=contact;p.vx=p.vy=p.pitch=p.turn=0;
       finish(true);return;
@@ -166,24 +168,25 @@ function draw(){
   }
   const runwayEnd=sx+(5-plane.x)*scale;
   if(runwayEnd>0){
-    ctx.fillStyle='#29283e';ctx.fillRect(0,ground-deckHeight*scale,runwayEnd,deckHeight*scale);
-    ctx.fillStyle='#c2ff86';ctx.fillRect(0,ground-deckHeight*scale,runwayEnd,2);
+    ctx.fillStyle='#29283e';ctx.fillRect(0,ground-runwayHeight*scale,runwayEnd,runwayHeight*scale);
+    ctx.fillStyle='#c2ff86';ctx.fillRect(0,ground-runwayHeight*scale,runwayEnd,2);
   }
   for(const deckStart of ships){
     const shipX=sx+(deckStart-plane.x)*scale;
     if(shipX>=width || shipX+deckLength*scale<0)continue;
     ctx.save();ctx.translate(shipX,ground);ctx.scale(scale,scale);
     const length=deckLength;
-    poly([[0,-6],[length,-6],[length-5,.5],[3,.5]],'#192336');
+    poly([[0,-deckHeight],[length,-deckHeight],[length-5,.5],[3,.5]],'#192336');
     ctx.fillStyle='#aa5c69';ctx.fillRect(4,-1,length-10,1);
-    ctx.fillStyle='#464961';ctx.fillRect(length-12,-11,9,5);
-    ctx.fillStyle='#23273f';ctx.fillRect(length-14,-13,10,3);
+    ctx.translate(0,-deckHeight);
+    ctx.fillStyle='#464961';ctx.fillRect(length-12,-5,9,5);
+    ctx.fillStyle='#23273f';ctx.fillRect(length-14,-7,10,3);
     ctx.fillStyle='#ffdc94';
-    for(let j=0;j<4;j++)ctx.fillRect(length-13+j*2,-12.5,1.25,1.2);
-    ctx.fillStyle='#e9deff';ctx.fillRect(length-8,-17,.35,4);
-    poly([[length-8,-17],[length-4,-16],[length-8,-15]],'#ff7f88');
-    ctx.fillStyle='#c2ff86';ctx.fillRect(0,-deckHeight,length,.55);
-    for(let j=2;j<length-2;j+=5)ctx.fillRect(j,-4.7,2,.5);
+    for(let j=0;j<4;j++)ctx.fillRect(length-13+j*2,-6.5,1.25,1.2);
+    ctx.fillStyle='#e9deff';ctx.fillRect(length-8,-11,.35,4);
+    poly([[length-8,-11],[length-4,-10],[length-8,-9]],'#ff7f88');
+    ctx.fillStyle='#c2ff86';ctx.fillRect(0,0,length,.55);
+    for(let j=2;j<length-2;j+=5)ctx.fillRect(j,1.3,2,.5);
     ctx.restore();
   }
   for(const r of rings){
